@@ -691,3 +691,17 @@ a.btn-mini { text-decoration: none; }
 .tbl-report th, .tbl-report td { text-align: left; vertical-align: top; }
 .tbl-report td.nowrap { white-space: nowrap; }
 .tbl-report td.small { max-width: 280px; }
+
+/* 미네랄 재고 · 매출·매입 장부 */
+.stock-level { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding: 2px 0; }
+.stock-level span { font-size: 13.5px; opacity: .85; }
+.stock-level b { font-size: 26px; font-weight: 600; }
+.stock-level b small { font-size: 13px; margin-left: 3px; font-family: var(--font); }
+.sum .neg, .stock-level .neg { color: var(--bad); }
+.xthumb.stock-in, .xthumb.book-purchase { background: var(--warn-soft); color: var(--warn); font-weight: 700; }
+.xthumb.stock-out, .xthumb.book-sale { background: var(--good-soft); color: var(--good); font-weight: 700; }
+.xamt.pos { color: var(--good); }
+.xamt.neg { color: var(--bad); }
+.seg-3 button { font-size: 13px; }
+.sum-split-4 { grid-template-columns: repeat(4, 1fr); }
+@media (max-width: 420px) { .sum-split-4 { grid-template-columns: repeat(2, 1fr); } }

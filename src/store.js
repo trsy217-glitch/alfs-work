@@ -9,6 +9,8 @@
 //   expenses/{id}           비용 { uid, date, month, amount, category, pay, memo, status, hasReceipt, via }
 //   drives/{id}             차량운행일지 { uid, date, month, car, from, to, purpose, client, startKm, endKm, km, memo }
 //   receipts/{id}           영수증 사진 { img } (작게 줄인 JPEG)
+//   stock/{id}              미네랄 입고·출고 { kind:in|out, date, month, item, qty, unitPrice, amount, party, leadId, paid, by, memo } (shared/stock.js)
+//   ledger/{id}             미네랄이 아닌 매출·매입 { kind:sale|purchase, date, month, item, amount, party, paid, by, memo } (대표만)
 //   contents/{id}           마케팅 글 { channel, title, body, date, status, by, byAgent }
 //   agentRuns/{id}          에이전트가 한 일 (서버만 씀)
 //   yt/{id}                 유튜브 스튜디오 보관함 { kind: analysis|plan|channel|omni, title, by, at, data }
@@ -30,7 +32,7 @@ export const demo = isDemoMode
 // ── 체험 모드 저장소 ──
 const KEY = 'alfs_work_demo_v2'
 const listeners = new Set()
-const seed = () => ({ leads: {}, logs: {}, members: {}, invites: {}, activity: [], events: {}, expenses: {}, drives: {}, yt: {}, receipts: {}, contents: {}, agentRuns: [], settings: {} })
+const seed = () => ({ leads: {}, logs: {}, members: {}, invites: {}, activity: [], events: {}, expenses: {}, drives: {}, stock: {}, ledger: {}, yt: {}, receipts: {}, contents: {}, agentRuns: [], settings: {} })
 const load = () => ({ ...seed(), ...(ls.get(KEY) || {}) })
 const save = (s) => { ls.set(KEY, s); listeners.forEach((f) => f()) }
 const sub = (f) => { listeners.add(f); f(); return () => listeners.delete(f) }
@@ -225,6 +227,33 @@ export async function removeExpense(it) {
   await deleteDoc(doc(db, 'expenses', it.id))
   if (it.hasReceipt) await deleteDoc(doc(db, 'receipts', it.id)).catch(() => {})
 }
+// ── 미네랄 재고 (입고·출고) · 매출·매입 장부 ──
+function bookApi(col) {
+  return {
+    watch(cb) {
+      if (demo) return sub(() => cb(Object.values(load()[col] || {})))
+      return snap(query(collection(db, col), orderBy('date', 'desc'), limit(3000)), cb)
+    },
+    async add(user, item) {
+      const id = newId()
+      const row = { ...item, createdBy: user.id, createdAt: iso() }
+      if (demo) { const s = load(); (s[col] ||= {})[id] = { id, ...row }; save(s); return { id, ...row } }
+      await setDoc(doc(db, col, id), row)
+      return { id, ...row }
+    },
+    async update(it, patch) {
+      if (demo) { const s = load(); if (s[col]?.[it.id]) Object.assign(s[col][it.id], patch); save(s); return }
+      await updateDoc(doc(db, col, it.id), patch)
+    },
+    async remove(it) {
+      if (demo) { const s = load(); delete s[col]?.[it.id]; save(s); return }
+      await deleteDoc(doc(db, col, it.id))
+    },
+  }
+}
+export const stockApi = bookApi('stock')
+export const ledgerApi = bookApi('ledger')
+
 // ── 차량운행일지 ──
 /** uid 를 주면 그 사람 것만, null 이면 전체(대표) */
 export function watchDrives(uid, cb) {

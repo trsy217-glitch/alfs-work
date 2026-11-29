@@ -9,7 +9,7 @@ export const DEPTS = [
   { k: 'partners', n: '파트너샵 관리팀', sub: '계약 후 관리·재발주 (당분간 영업팀 겸임)', roles: ['manager'], fallback: ['sales'], agent: 'shop' },
   { k: 'finance', n: '재무·정산', sub: '비용·세무 (대표 + 세무사)', roles: ['admin'], agent: 'finance' },
   { k: 'marketing', n: '마케팅·홍보', sub: '콘텐츠·채널', roles: ['admin'], agent: 'marketing' },
-  { k: 'stock', n: '물류·재고', sub: '2차 개발', roles: [], agent: 'stock', later: true },
+  { k: 'stock', n: '물류·재고', sub: '미네랄 입고·출고·결제', roles: ['admin', 'tm', 'sales', 'manager'], agent: 'stock' },
 ]
 export const DEPT = Object.fromEntries(DEPTS.map((d) => [d.k, d]))
 
@@ -31,6 +31,7 @@ export const TABS = [
   { k: 'scout', n: '고객발굴' },
   { k: 'sales', n: '영업' },
   { k: 'partners', n: '파트너샵' },
+  { k: 'stock', n: '미네랄 재고' },
   { k: 'finance', n: '정산' },
   { k: 'marketing', n: '마케팅' },
   { k: 'schedule', n: '일정' },

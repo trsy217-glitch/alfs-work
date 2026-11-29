@@ -4,6 +4,7 @@ import { EXP_CATS, EXP_CAT, EXP_STATUS } from '../../shared/constants.js'
 import { shiftMonth, todayStr, won } from '../../shared/time.js'
 import { Chips, Empty, Group, Icon, Sheet, moneyInput, parseMoney } from '../ui.jsx'
 import Drives from './Drives.jsx'
+import Book from './Book.jsx'
 
 const CAT_COLOR = ['var(--c1)', 'var(--c2)', 'var(--c3)', 'var(--c4)', 'var(--c5)', 'var(--c6)', 'var(--c7)', 'var(--c8)', 'var(--c9)', 'var(--c10)']
 
@@ -37,16 +38,16 @@ async function compress(file) {
   } finally { URL.revokeObjectURL(url) }
 }
 
-/* 정산 — 비용 / 차량운행일지 */
+/* 정산 — 비용 / 매출·매입(대표) / 차량운행일지 */
 export default function Finance({ ctx }) {
   const [view, setView] = useState('cost')
+  const views = [['cost', '비용·영수증'], ...(ctx.isAdmin ? [['book', '매출·매입']] : []), ['drive', '차량운행일지']]
   return (
     <div className="stack">
-      <div className="seg seg-2 seg-top">
-        <button type="button" aria-pressed={view === 'cost'} onClick={() => setView('cost')}>비용·영수증</button>
-        <button type="button" aria-pressed={view === 'drive'} onClick={() => setView('drive')}>차량운행일지</button>
+      <div className={`seg seg-${views.length} seg-top`}>
+        {views.map(([k, n]) => <button type="button" key={k} aria-pressed={view === k} onClick={() => setView(k)}>{n}</button>)}
       </div>
-      {view === 'cost' ? <Expenses ctx={ctx} /> : <Drives ctx={ctx} />}
+      {view === 'cost' ? <Expenses ctx={ctx} /> : view === 'book' ? <Book ctx={ctx} /> : <Drives ctx={ctx} />}
     </div>
   )
 }

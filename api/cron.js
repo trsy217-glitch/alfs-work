@@ -6,6 +6,7 @@
 //     (금요일 저녁 리포트에는 주간 리포트, 말일 저녁 리포트에는 정산서를 붙임)
 //   · 화·목 09:00 마케팅 초안 — 앱에만 만들어 둠 (알림 없음)
 //   · 월요일 07:00 이후 — 지난주 주간 고객 리포트를 구글 시트로 (REPORT_SHEET_URL 이 있을 때)
+//   · 매일 22:00 이후 — 이번 달 재고·매출매입을 구글 시트로 한 번 더 (1일에는 지난달도) (BOOK_SHEET_URL 이 있을 때)
 import { adminReady, db, iso, list, getSettings, agentOn, logRun, membersAll } from './_lib/admin.js'
 import { hasAI } from './_lib/ai.js'
 import { prepFor, weeklyDraft } from './_lib/agents.js'
@@ -13,7 +14,7 @@ import { loadBriefData, sendBriefing } from './_lib/brief.js'
 import { weeklyReport, monthlySettlement } from '../shared/work.js'
 import { OPEN_STAGES } from '../shared/constants.js'
 import { kst, addDays, lastDayOfMonth, weekDays } from '../shared/time.js'
-import { hasSheet, sendWeekToSheet } from './_lib/sheet.js'
+import { hasSheet, sendWeekToSheet, hasBookSheet, sendBookToSheet } from './_lib/sheet.js'
 
 const hm = (s) => { const [h, m] = String(s).split(':').map(Number); return h * 60 + (m || 0) }
 
@@ -95,6 +96,16 @@ export async function runCron(now) {
           done.push('sheet')
         } else { delete mark.sheetWeek; console.error('sheet', r.reason) }
       } catch (e) { delete mark.sheetWeek; console.error('sheet', e.message) }
+    }
+  }
+
+  // 5) 매일 밤 — 재고·매출매입 장부를 구글 시트로 (앱에서 놓친 것까지 맞춤)
+  if (now.hm >= 1320 && hasBookSheet() && state.bookDay !== now.date) {
+    mark.bookDay = now.date
+    const months = [now.date.slice(0, 7)]
+    if (now.date.endsWith('-01')) months.unshift(addDays(now.date, -1).slice(0, 7))
+    for (const m of months) {
+      try { const r = await sendBookToSheet(m, '자동 (매일 밤)'); if (r.ok) done.push(`book ${m}`); else console.error('book', r.reason) } catch (e) { console.error('book', e.message) }
     }
   }
 

@@ -66,6 +66,20 @@ service cloud.firestore {
     }
 
     // 비용: 본인 것만 보고 올림. 승인 기준 미만만 '승인'으로 올릴 수 있고, 상태 변경은 대표만
+    // 미네랄 재고 — 팀원 누구나 입고·출고 기록, 수정은 대표 또는 적은 사람, 삭제는 대표
+    match /stock/{id} {
+      allow read: if isMember();
+      allow create: if isMember() && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.kind in ['in', 'out']
+        && request.resource.data.qty is number && request.resource.data.qty > 0;
+      allow update: if isAdmin() || (isMember() && resource.data.createdBy == request.auth.uid
+        && request.resource.data.createdBy == resource.data.createdBy);
+      allow delete: if isAdmin();
+    }
+    // 매출·매입 장부 (미네랄 아닌 것) — 대표만
+    match /ledger/{id} {
+      allow read, write: if isAdmin();
+    }
     match /expenses/{id} {
       allow read: if isAdmin() || (isMember() && resource.data.uid == request.auth.uid);
       allow create: if isAdmin() || (isMember() && request.resource.data.uid == request.auth.uid

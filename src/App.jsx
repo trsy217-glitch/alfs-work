@@ -21,6 +21,7 @@ import Agents from './pages/Agents.jsx'
 import Dashboard from './pages/Dashboard.jsx'
 import Team from './pages/Team.jsx'
 import Report from './pages/Report.jsx'
+import Stock from './pages/Stock.jsx'
 import './styles.css'
 
 export default function App() {
@@ -175,6 +176,7 @@ function Main({ user, me, onOut }) {
         : tab === 'scout' ? <Leads ctx={ctx} preset="scout" key="scout" />
           : tab === 'sales' ? <Leads ctx={ctx} preset="sales" key="sales" />
             : tab === 'partners' ? <Partners ctx={ctx} />
+              : tab === 'stock' ? <Stock ctx={ctx} />
               : tab === 'finance' ? <Expenses ctx={ctx} />
                 : tab === 'marketing' ? <Marketing ctx={ctx} />
                   : tab === 'schedule' ? <Schedule ctx={ctx} />

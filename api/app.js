@@ -1,9 +1,9 @@
 // POST /api/app — 앱 화면에서 부르는 에이전트 (로그인한 팀원만)
-//   status · receipt · prep · after-meeting · draft · notify · weekSheet
+//   status · receipt · prep · after-meeting · draft · notify · weekSheet · bookSheet
 import { adminReady, db, verifyUser, getSettings, agentOn, logRun } from './_lib/admin.js'
 import { hasClaude, hasGemini } from './_lib/ai.js'
 import { hasTelegram, send } from './_lib/tg.js'
-import { hasSheet, sendWeekToSheet } from './_lib/sheet.js'
+import { hasSheet, sendWeekToSheet, hasBookSheet, sendBookToSheet } from './_lib/sheet.js'
 import { mondayOf } from '../shared/report.js'
 import { kst } from '../shared/time.js'
 import { readReceipt, prepFor, draftContent, notifyBooking, notifyAck, notifyContent, askApproval } from './_lib/agents.js'
@@ -21,7 +21,7 @@ export default async function handler(req, res) {
     switch (body.action) {
       case 'status': {
         const c = await db().collection('system').doc('cron').get()
-        return res.json({ claude: hasClaude(), gemini: hasGemini(), telegram: hasTelegram(), sheet: hasSheet(), cronAt: c.exists ? c.data().lastRun : null })
+        return res.json({ claude: hasClaude(), gemini: hasGemini(), telegram: hasTelegram(), sheet: hasSheet(), bookSheet: hasBookSheet(), cronAt: c.exists ? c.data().lastRun : null })
       }
       case 'receipt': {
         if (off('finance')) return
@@ -77,6 +77,13 @@ export default async function handler(req, res) {
           await db().collection('system').doc('reportSheet').set({ [mon]: { at: new Date().toISOString(), by: who.member.name, rows: r.rows } }, { merge: true })
           await logRun('secretary', `주간 고객 리포트 → 구글 시트 · ${r.summary.label}`, `발굴 ${r.summary.scouted} · 통화 ${r.summary.calls} · 미팅 예약 ${r.summary.booked} · 미팅 ${r.summary.met} · 계약 ${r.summary.won} · 기록 ${r.rows}줄`, { engine: '규칙', by: who.uid })
         }
+        return res.json(r)
+      }
+      case 'bookSheet': {
+        // 미네랄 재고·매출매입 → 구글 시트. 팀원이 재고를 적을 때마다 앱이 불러 그 달을 다시 씀 (내용은 서버가 Firestore 에서 직접 읽음)
+        const month = /^\d{4}-\d{2}$/.test(String(body.month || '')) ? body.month : kst().date.slice(0, 7)
+        const r = await sendBookToSheet(month, who.member.name)
+        if (!r.ok && who.member.role !== 'admin') return res.json({ ok: false }) // 팀원 화면엔 설정 안내를 보이지 않음
         return res.json(r)
       }
       default:
