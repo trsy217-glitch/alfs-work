@@ -5,7 +5,7 @@ const k = new Date(Date.now() + 9 * 3600e3)
 const D = (n) => { const t = new Date(k.getTime() + n * 864e5); return `${t.getUTCFullYear()}-${pad(t.getUTCMonth() + 1)}-${pad(t.getUTCDate())}` }
 const iso = (n = 0, h = 0) => new Date(Date.now() + n * 864e5 + h * 3600e3).toISOString()
 const today = D(0), month = today.slice(0, 7)
-const members = { u1: { name: '이소영', role: 'admin', title: '대표', email: 'a@x', tgChatId: 1 }, u2: { name: '황은경', role: 'tm', title: 'TM', freelance: true, email: 'b@x' }, u3: { name: '이자원', role: 'sales', title: '영업이사', freelance: true, email: 'c@x' }, u4: { name: '김현수', role: 'sales', title: '영업과장', freelance: true, email: 'd@x' } }
+const members = { u1: { name: '이소영', role: 'admin', title: '대표', email: 'a@x', tgChatId: 1 }, u2: { name: '황은경', role: 'tm', title: 'TM', freelance: true, email: 'b@x' }, u3: { name: '이자원', role: 'sales', title: '영업이사', freelance: true, email: 'c@x' }, u4: { name: '김현수', role: 'sales', title: '영업과장', freelance: true, email: 'd@x' }, u5: { name: '박팀장', role: 'lead', title: '팀장', email: 'e@x' } }
 const L = (id, o) => ({ id, calls: 0, meetings: 0, manages: 0, checks: {}, createdAt: iso(-10), updatedAt: iso(-1), tmId: 'u2', salesId: 'u3', managerId: 'u4', ...o })
 const leads = {
   a: L('a', { name: '망원동 초록카페', person: '김원장', phone: '01012345678', region: '마포구 망원동', category: '카페', stage: 'booked', appt: { at: `${today}T14:00`, place: '매장 방문' }, apptAck: false, calls: 2, lastText: '시음 행사에 관심. 원장님이 직접 맛보고 싶다고 함', lastBy: 'u2', updatedAt: iso(0, -2) }),
@@ -14,6 +14,7 @@ const leads = {
   d: L('d', { name: '합정 헬스앤짐', person: '', phone: '01055556666', region: '합정동', category: '헬스·PT', stage: 'new', lastText: '인스타 보고 문의', lastBy: 'u2' }),
   e: L('e', { name: '성산 건강마을', person: '정사장', phone: '01077778888', region: '성산동', category: '건강·웰니스샵', stage: 'won', meetings: 3, calls: 3, orders: 2, contract: { status: 'won', amount: 1200000, date: `${month}-03` }, partner: { since: `${month}-03`, cycleDays: 60, lastOrderAt: D(-58), nextReorder: D(2) }, lastText: '2차 주문 12병', lastBy: 'u4' }),
   f: L('f', { name: '서교 요가하우스', person: '한원장', phone: '01099990000', region: '서교동', category: '필라테스·요가', stage: 'nego', meetings: 3, contract: { status: 'nego', amount: 0, date: '' }, lastText: '계약서 검토 중', lastBy: 'u3' }),
+  h: L('h', { name: '상수 웰니스룸', person: '오원장', phone: '01033334444', region: '상수동', category: '건강·웰니스샵', stage: 'trial', meetings: 2, leadId: 'u5', trial: { type: 'consign', start: D(-3), checks: { 1: { at: iso(-3), by: 'u5', via: 'kakao', note: '위탁 6병 입고 확인' }, 2: { at: iso(-2), by: 'u5', via: 'phone', note: '손님 시음 반응 좋음' } } }, lastText: '위탁 3일차', lastBy: 'u5' }),
   g: L('g', { name: '공덕 약손약국', phone: '0277778888', region: '공덕동', category: '약국', stage: 'won', orders: 1, contract: { status: 'won', amount: 600000, date: D(-20) }, partner: { since: D(-20), cycleDays: 60, lastOrderAt: D(-20), nextReorder: D(40) }, nextManage: `${D(3)}T15:00`, lastBy: 'u4', lastText: '진열 점검 예정' }),
 }
 const events = { ev1: { id: 'ev1', title: '오륜미네랄 체험 세미나', at: `${D(2)}T19:00`, place: '상암 IT타워 B136', who: 'all' } }

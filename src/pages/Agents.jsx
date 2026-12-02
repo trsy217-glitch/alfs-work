@@ -20,7 +20,7 @@ export default function Agents({ ctx }) {
 
   return (
     <div className="stack">
-      <div className="page-h"><h1 className="h">AI 팀</h1></div>
+      <div className="page-h"><h1 className="h">AI 비서팀</h1></div>
       <Connection status={status} />
       <div className="agents">
         {AGENTS.map((a) => {

@@ -4,7 +4,7 @@ import { buildTasks, isMine } from '../../shared/work.js'
 import { daysBetween, dayLabel, fmtAgo, kst, todayStr } from '../../shared/time.js'
 import { DEPTS, AGENT_FACE, agentState } from '../org.js'
 
-/* 본사 — 알프스를 가운데 둔 나선형 조직도(안쪽 바퀴 3개 · 바깥 바퀴 4개) + AI 팀 대기실 */
+/* 본사 — 알프스를 가운데 둔 나선형 조직도(안쪽 바퀴 3개 · 바깥 바퀴 4개) + AI 비서팀 대기실 */
 export default function Hq({ ctx, runs }) {
   const { data, settings } = ctx
   const today = todayStr()
@@ -53,7 +53,7 @@ export default function Hq({ ctx, runs }) {
           <div><dt>내 오늘 할 일</dt><dd className="num">{myToday}</dd></div>
           <div><dt>진행 중 예비샵</dt><dd className="num">{data.leads.filter((l) => ['new', 'called', 'booked', 'met', 'nego'].includes(l.stage)).length}</dd></div>
           <div><dt>파트너샵</dt><dd className="num">{data.leads.filter((l) => l.stage === 'won').length}</dd></div>
-          <div><dt>AI 팀</dt><dd><span className="num">{working}</span><small> 작업 · {live.filter((x) => x.s.st === 'idle').length} 대기</small></dd></div>
+          <div><dt>AI 비서팀</dt><dd><span className="num">{working}</span><small> 작업 · {live.filter((x) => x.s.st === 'idle').length} 대기</small></dd></div>
         </dl>
       </section>
 
@@ -93,9 +93,9 @@ export default function Hq({ ctx, runs }) {
         })}
       </section>
 
-      <section className="lounge" aria-label="AI 팀 대기실">
+      <section className="lounge" aria-label="AI 비서팀 대기실">
         <div className="lounge-h">
-          <div><p className="eyebrow">AI TEAM</p><h2>AI 팀 대기실</h2></div>
+          <div><p className="eyebrow">AI TEAM</p><h2>AI 비서팀 대기실</h2></div>
           <button type="button" className="btn-ghost sm" onClick={() => ctx.go('agents')}>한 일 전체 보기</button>
         </div>
         <div className="desks">

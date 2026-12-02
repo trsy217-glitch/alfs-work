@@ -46,7 +46,7 @@ export default function Dashboard({ ctx }) {
         </div>
       </div>
       <div className="kpis kpis-4">
-        <div><b>{leads.filter((l) => OPEN_STAGES.includes(l.stage)).length}</b>진행 중 예비샵</div>
+        <div><b>{leads.filter((l) => OPEN_STAGES.includes(l.stage)).length}</b>진행 중 고객</div>
         <div><b>{funnel[3].v}</b>{Number(month.slice(5))}월 계약{contractSum ? <small> · {won(contractSum)}원</small> : null}</div>
         <div><b>{shops.length}</b>파트너샵{due ? <small> · 재발주 {due}곳</small> : null}</div>
         <div><b className="num">{won(spent)}</b>{Number(month.slice(5))}월 비용 (원)</div>

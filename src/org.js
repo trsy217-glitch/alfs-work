@@ -5,11 +5,11 @@ import { daysBetween, fmtWhen, kst } from '../shared/time.js'
 export const DEPTS = [
   { k: 'ceo', n: '대표실', sub: '총괄·직원·승인', roles: ['admin'], agent: 'secretary' },
   { k: 'scout', n: '고객발굴팀', sub: '전화 발굴 → 미팅 예약', roles: ['tm'], agent: 'scout' },
-  { k: 'sales', n: '영업팀', sub: '대면 미팅 → 계약', roles: ['sales'], agent: 'sales' },
+  { k: 'sales', n: '영업팀', sub: '대면 미팅 → 계약 · 예비샵(팀장)', roles: ['sales', 'lead'], agent: 'sales' },
   { k: 'partners', n: '파트너샵 관리팀', sub: '계약 후 관리·재발주 (당분간 영업팀 겸임)', roles: ['manager'], fallback: ['sales'], agent: 'shop' },
   { k: 'finance', n: '재무·정산', sub: '비용·세무 (대표 + 세무사)', roles: ['admin'], agent: 'finance' },
   { k: 'marketing', n: '마케팅·홍보', sub: '콘텐츠·채널', roles: ['admin'], agent: 'marketing' },
-  { k: 'stock', n: '물류·재고', sub: '미네랄 입고·출고·결제', roles: ['admin', 'tm', 'sales', 'manager'], agent: 'stock' },
+  { k: 'stock', n: '물류·재고', sub: '미네랄 입고·출고·결제', roles: ['admin', 'tm', 'sales', 'lead', 'manager'], agent: 'stock' },
 ]
 export const DEPT = Object.fromEntries(DEPTS.map((d) => [d.k, d]))
 
@@ -30,19 +30,20 @@ export const TABS = [
   { k: 'ceo', n: '대표실' },
   { k: 'scout', n: '고객발굴' },
   { k: 'sales', n: '영업' },
+  { k: 'trial', n: '예비샵' },
   { k: 'partners', n: '파트너샵' },
   { k: 'stock', n: '미네랄 재고' },
   { k: 'finance', n: '정산' },
   { k: 'marketing', n: '마케팅' },
   { k: 'schedule', n: '일정' },
   { k: 'report', n: '리포트' },
-  { k: 'agents', n: 'AI 팀' },
+  { k: 'agents', n: 'AI 비서팀' },
   { k: 'team', n: '설정' },
 ]
 
 /** 에이전트 지금 상태: off · working(최근 15분 안에 일함) · idle(+ 다음 할 일) */
 export function agentState(k, { settings, runs = [], leads = [] }) {
-  if (k === 'stock') return { st: 'later', line: '2차 개발 예정' }
+  if (k === 'stock') { const on = settings?.agents?.stock?.on !== false; return on ? { st: 'idle', line: '매일 저녁 재고 변동을 담당에게 알려요' } : { st: 'off', line: '꺼짐' } }
   if (settings?.agents?.[k]?.on === false) return { st: 'off', line: '꺼짐' }
   const last = runs.find((r) => r.agent === k)
   if (last && Date.now() - new Date(last.at) < 15 * 6e4) return { st: 'working', line: last.title }

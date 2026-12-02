@@ -3,11 +3,19 @@ import { db, list } from './admin.js'
 import { send, appUrl, brief } from './tg.js'
 import { briefingFor, eveningFor, teamReport } from '../../shared/work.js'
 import { kst, addDays } from '../../shared/time.js'
+import { changesFor } from '../../shared/digest.js'
 
 /** 한 사람에게 보낼 브리핑 만들기. kind = morning | evening */
 export function reportFor(me, data, kind = 'morning', now = kst()) {
-  if (me.role === 'admin') return teamReport(data, data.activityToday || [], now, kind)
-  return kind === 'evening' ? eveningFor(me, data, data.activityToday || [], now) : briefingFor(me, data, now)
+  const b = me.role === 'admin' ? teamReport(data, data.activityToday || [], now, kind)
+    : kind === 'evening' ? eveningFor(me, data, data.activityToday || [], now) : briefingFor(me, data, now)
+  // AI 비서팀: 담당자별 '바뀐 내용' (예비샵 체크 · 내 고객 변동 · 미네랄 재고 변동)
+  const more = changesFor(me, data, now.date, kind)
+  if (more.length) {
+    b.sections.push(...more)
+    b.text += '\n\n' + more.map((s) => [`■ ${s.h}`, ...s.items.map((i) => `· ${i}`)].join('\n')).join('\n\n')
+  }
+  return b
 }
 
 /** 보내기 (예약 작업 또는 텔레그램에서 '오늘'·'저녁'·'리포트' 요청) */
@@ -22,13 +30,14 @@ export async function loadBriefData(now = kst()) {
   const d = db()
   const today = now.date
   const startIso = new Date(Date.parse(`${today}T00:00:00+09:00`)).toISOString()
-  const [leads, events, members, expenses, contents, activityToday] = await Promise.all([
+  const [leads, events, members, expenses, contents, activityToday, stock] = await Promise.all([
     d.collection('leads').get().then(list),
     d.collection('events').where('at', '>=', `${addDays(today, -14)}T00:00`).get().then(list),
     d.collection('members').get().then(list),
     d.collection('expenses').where('month', '>=', addDays(today, -40).slice(0, 7)).get().then(list),
     d.collection('contents').where('status', '==', 'review').get().then(list),
     d.collection('activity').where('at', '>=', startIso).get().then(list),
+    d.collection('stock').get().then(list).catch(() => []),
   ])
-  return { leads, events, members, expenses, contents, activityToday }
+  return { leads, events, members, expenses, contents, activityToday, stock }
 }

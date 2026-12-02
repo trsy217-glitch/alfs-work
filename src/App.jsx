@@ -22,6 +22,7 @@ import Dashboard from './pages/Dashboard.jsx'
 import Team from './pages/Team.jsx'
 import Report from './pages/Report.jsx'
 import Stock from './pages/Stock.jsx'
+import Trial from './pages/Trial.jsx'
 import './styles.css'
 
 export default function App() {
@@ -35,7 +36,8 @@ function Root() {
   if (auth.loading || (auth.user && me === undefined)) return <Shell><p className="muted center pad">불러오는 중…</p></Shell>
   if (!auth.user) return <Gate auth={auth} />
   if (!me) return <Join user={auth.user} onOut={auth.signOut} />
-  if (me.role === 'pending') return <Waiting me={me} onOut={auth.signOut} />
+  // 역할이 정해지지 않은 계정: 메뉴만 둘러볼 수 있고, 내용·이름은 *** 로 가림 (실제 데이터는 읽지 않음 — Firestore 규칙도 막음)
+  if (me.role === 'pending') return <Locked me={me} onOut={auth.signOut} />
   return <Main user={auth.user} me={me} onOut={auth.signOut} />
 }
 
@@ -91,14 +93,57 @@ function Join({ user, onOut }) {
   )
 }
 
-function Waiting({ me, onOut }) {
+
+/* ─────────────── 권한 대기: 메뉴만 보기 ─────────────── */
+const LOCK_INFO = {
+  hq: '알프스 조직도와 AI 비서팀이 일하는 모습을 보는 첫 화면',
+  ceo: '대표 승인·직원 관리', scout: '전화 발굴 → 미팅 예약', sales: '대면 미팅 → 계약 협의',
+  trial: '체험·위탁 예비샵 · 팀장 7일 체크 → 파트너샵·미결', partners: '계약 후 관리·재발주',
+  stock: '미네랄 입고·출고·결제 · 남은 재고', finance: '비용·영수증 · 매출·매입 · 차량운행일지',
+  marketing: '콘텐츠·SNS·유튜브 스튜디오', schedule: '팀 일정', report: '주간 고객 리포트',
+  agents: 'AI 비서팀 에이전트 상태·기록', team: '팀원·역할·텔레그램 연결',
+}
+function Locked({ me, onOut }) {
+  const [tab, setTab] = useState(readTab)
+  const go = (k) => { setTab(k); try { window.history.replaceState(null, '', `#${k}`) } catch { /* 무시 */ } }
+  const cur = TABS.find((x) => x.k === tab)
+  const rows = [1, 2, 3, 4, 5]
   return (
-    <Shell><div className="gate">
-      <Brand />
-      <h1>{me.name}님, 승인을 기다리고 있어요</h1>
-      <p className="muted">대표나 팀원이 '팀·설정'에서 역할을 정해 주면 바로 열립니다. 정해지면 이 화면이 저절로 바뀌어요.</p>
-      <button type="button" className="link" onClick={onOut}>로그아웃</button>
-    </div></Shell>
+    <div className="shell">
+      <header className="hdr">
+        <div className="hdr-row">
+          <span className="hdr-mark" aria-hidden="true">◎</span>
+          <div className="hdr-crumb"><span className="brand">ALFS<small>워크</small></span>{tab !== 'hq' && <><span className="sep">/</span><b>{cur?.n}</b></>}</div>
+          <div className="me"><span className="role role-pending">{ROLES.pending.short}</span><span className="me-n">{me.name}</span></div>
+        </div>
+        <nav className="hdr-tabs" aria-label="메뉴">
+          {TABS.map((n) => <button type="button" key={n.k} aria-current={tab === n.k ? 'page' : undefined} onClick={() => go(n.k)}>{n.n}</button>)}
+        </nav>
+      </header>
+      <main className="screen">
+        <div className="screen-in">
+          <div className="locked-note" role="status">
+            <b>권한 대기 중 · 메뉴만 볼 수 있어요</b>
+            <span>대표가 '설정 → 팀원'에서 역할을 정해 주면 실제 내용이 열려요. 그 전에는 고객·금액·이름이 *** 로 가려집니다.</span>
+            <button type="button" className="link" onClick={onOut}>로그아웃</button>
+          </div>
+          <section className="locked-page" aria-label={`${cur?.n} (가려짐)`}>
+            <h1 className="h">{cur?.n}</h1>
+            <p className="muted small">{LOCK_INFO[tab] || ''}</p>
+            <div className="sum locked-sum"><div className="sum-l">***</div><div className="sum-t num">***</div></div>
+            <div className="list">
+              {rows.map((i) => (
+                <div key={i} className="xrow locked-row" aria-hidden="true">
+                  <span className="xthumb">***</span>
+                  <span className="xmid"><span className="xt">*** · ***</span><span className="xs">*** · *** · ***</span></span>
+                  <span className="xr"><span className="xamt num">***</span></span>
+                </div>
+              ))}
+            </div>
+          </section>
+        </div>
+      </main>
+    </div>
   )
 }
 
@@ -176,6 +221,7 @@ function Main({ user, me, onOut }) {
         : tab === 'scout' ? <Leads ctx={ctx} preset="scout" key="scout" />
           : tab === 'sales' ? <Leads ctx={ctx} preset="sales" key="sales" />
             : tab === 'partners' ? <Partners ctx={ctx} />
+              : tab === 'trial' ? <Trial ctx={ctx} />
               : tab === 'stock' ? <Stock ctx={ctx} />
               : tab === 'finance' ? <Expenses ctx={ctx} />
                 : tab === 'marketing' ? <Marketing ctx={ctx} />

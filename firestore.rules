@@ -14,7 +14,7 @@ service cloud.firestore {
     function me() { return /databases/$(database)/documents/members/$(request.auth.uid); }
     function myRole() { return exists(me()) ? get(me()).data.role : 'none'; }
     function isAdmin() { return isOwnerEmail() || (signedIn() && myRole() == 'admin'); }
-    function isMember() { return isOwnerEmail() || (signedIn() && myRole() in ['admin', 'tm', 'sales', 'manager']); }
+    function isMember() { return isOwnerEmail() || (signedIn() && myRole() in ['admin', 'tm', 'sales', 'lead', 'manager']); }
     function isSelf(uid) { return signedIn() && request.auth.uid == uid; }
     function myEmail() { return signedIn() ? request.auth.token.email.lower() : ''; }
     function invited() { return exists(/databases/$(database)/documents/invites/$(myEmail())); }
@@ -36,7 +36,7 @@ service cloud.firestore {
     }
     match /invites/{email} {
       allow read: if isMember() || (signedIn() && myEmail() == email);
-      allow create, update: if isMember() && request.resource.data.role in ['admin', 'tm', 'sales', 'manager'];
+      allow create, update: if isMember() && request.resource.data.role in ['admin', 'tm', 'sales', 'lead', 'manager'];
       allow delete: if isMember() || (signedIn() && myEmail() == email);
     }
 

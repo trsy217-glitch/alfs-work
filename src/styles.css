@@ -705,3 +705,29 @@ a.btn-mini { text-decoration: none; }
 .seg-3 button { font-size: 13px; }
 .sum-split-4 { grid-template-columns: repeat(4, 1fr); }
 @media (max-width: 420px) { .sum-split-4 { grid-template-columns: repeat(2, 1fr); } }
+
+/* 예비샵 관리 */
+.toggle-line { display: inline-flex; gap: 6px; align-items: center; font-size: 13px; color: var(--ink2); }
+.trial-card { gap: 6px; }
+.trial-h { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.trial-name { font-weight: 700; font-size: 15px; text-align: left; }
+.trial-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; margin: 4px 0; }
+.tday { border: 1px solid var(--line); background: var(--surface); border-radius: 9px; padding: 5px 0 4px; display: grid; justify-items: center; line-height: 1.15; color: var(--ink2); min-height: 44px; }
+.tday b { font-size: 14px; }
+.tday small { font-size: 10.5px; min-height: 12px; }
+.tday-done { background: var(--good-soft); border-color: transparent; color: var(--good); }
+.tday-today { border-color: var(--navy); color: var(--navy); background: var(--navy-soft); font-weight: 700; }
+.tday-miss { background: var(--bad-soft); border-color: transparent; color: var(--bad); }
+.tday-later { opacity: .55; }
+.tday:disabled { cursor: default; }
+.warn-t { color: var(--warn); }
+.xthumb.trial-won { background: var(--good-soft); color: var(--good); font-size: 10px; }
+.xthumb.trial-undecided { background: var(--warn-soft); color: var(--warn); font-size: 10px; }
+
+/* 권한 대기 — 메뉴만 보기 (내용은 *** ) */
+.locked-note { display: grid; gap: 4px; background: var(--warn-soft); color: var(--ink); border-radius: var(--r-md); padding: 10px 12px; font-size: 13px; margin-bottom: 12px; }
+.locked-note b { color: var(--warn); }
+.locked-note .link { justify-self: start; }
+.locked-page { display: grid; gap: 10px; }
+.locked-row { cursor: default; color: var(--ink3, var(--ink2)); letter-spacing: .08em; }
+.locked-sum .sum-t { letter-spacing: .1em; }

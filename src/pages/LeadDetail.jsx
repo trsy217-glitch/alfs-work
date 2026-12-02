@@ -6,6 +6,7 @@ import {
 import { nextReorder } from '../../shared/work.js'
 import { addDays, fmtAgo, fmtPhone, fmtWhen, nowLocal, telHref, todayStr, won } from '../../shared/time.js'
 import { Chips, Icon, PersonPick, Sheet, StagePill, moneyInput, parseMoney, useSave } from '../ui.jsx'
+import { TrialStartSheet } from './Trial.jsx'
 import { LeadForm, canDeleteLead } from './Leads.jsx'
 
 /** 각자 맡은 영역만 기록·수정, 나머지는 보기만. 대표는 전부 */
@@ -15,12 +16,13 @@ export function areaOf(ctx, l) {
   const tm = admin || l.tmId === uid || (!l.tmId && role === 'tm')
   const sl = admin || sales.includes(uid) || (!sales.length && role === 'sales')
   const mg = admin || l.managerId === uid || (!l.managerId && (role === 'manager' || sales.includes(uid)))
-  return { tm, sales: sl, manager: mg, edit: tm, del: canDeleteLead(ctx, l), any: tm || sl || mg }
+  const ld = admin || l.leadId === uid || (!l.leadId && role === 'lead')
+  return { tm, sales: sl, manager: mg, lead: ld, edit: tm, del: canDeleteLead(ctx, l), any: tm || sl || mg || ld }
 }
 
 const LOG_LABEL = {
   create: '고객 등록', call: '통화', manage: '샵 관리', check: '완료 체크', book: '미팅 예약', ack: '예약 확인', meet: '미팅 결과', contract: '계약',
-  note: '메모', assign: '담당 변경', stage: '단계 변경', order: '주문', prep: '다음 미팅 준비', tg: '텔레그램 메모',
+  note: '메모', assign: '담당 변경', stage: '단계 변경', order: '주문', prep: '다음 미팅 준비', tg: '텔레그램 메모', trial: '예비샵 지정', trialcheck: '예비샵 체크', trialend: '예비샵 마무리',
 }
 
 export default function LeadDetail({ lead: l, ctx, onClose }) {
@@ -119,6 +121,8 @@ export default function LeadDetail({ lead: l, ctx, onClose }) {
               {isOpen && <Act on={can.tm} who="발굴 TM" onClick={() => setSheet('call')} t="통화 기록" s="결과·다음 통화" />}
               {isOpen && <Act on={can.tm || can.sales} who="발굴 TM·영업" onClick={() => setSheet('book')} t="미팅 예약" s="일시·영업 담당(2명까지) → 알림" />}
               {isOpen && <Act on={can.sales} who="영업" onClick={() => setSheet('meet')} t="미팅 결과" s={`${(l.meetings || 0) + 1}번째 미팅 · 다음 단계`} />}
+              {['booked', 'met', 'nego', 'undecided', 'hold'].includes(l.stage) && <Act on={can.sales || can.lead} who="영업·팀장" onClick={() => setSheet('trial')} t="예비샵 지정" s="체험·위탁 시작 → 팀장 7일 체크" />}
+              {l.stage === 'trial' && <Act on={can.lead} who="팀장" onClick={() => ctx.go('trial')} t="예비샵 체크" s="1~7일차 카카오·전화 → 파트너샵·미결" />}
               <Act on={can.sales} who="영업" onClick={() => setSheet('contract')} t="계약 상황" s="협의·완료 → 파트너샵" />
               {l.stage === 'won' && <Act on={can.manager || can.sales} who="샵관리·영업" onClick={() => setSheet('order')} t="주문 기록" s="재발주 예상일 자동 계산" />}
               <Act on={can.manager} who="샵관리" onClick={() => setSheet('manage')} t="관리 기록" s="방문·교육·다음 관리" />
@@ -152,6 +156,7 @@ export default function LeadDetail({ lead: l, ctx, onClose }) {
       {sheet === 'book' && <BookSheet l={l} ctx={ctx} onClose={close} />}
       {sheet === 'meet' && <MeetSheet l={l} ctx={ctx} onClose={close} onWon={() => setSheet('contract-won')} />}
       {sheet === 'contract' && <ContractSheet l={l} ctx={ctx} onClose={close} />}
+      {sheet === 'trial' && <TrialStartSheet l={l} ctx={ctx} onClose={close} />}
       {sheet === 'contract-won' && <ContractSheet l={l} ctx={ctx} onClose={close} initial="won" />}
       {sheet === 'manage' && <ManageSheet l={l} ctx={ctx} onClose={close} />}
       {sheet === 'order' && <OrderSheet l={l} ctx={ctx} onClose={close} />}

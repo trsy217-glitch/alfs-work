@@ -6,19 +6,21 @@ export const ROLES = {
   tm: { n: 'TM · 고객 발굴', short: 'TM' },
   sales: { n: '영업 · 대면 미팅', short: '영업' },
   manager: { n: '파트너샵 관리', short: '샵관리' },
+  lead: { n: '팀장 · 예비샵 관리', short: '팀장' },
   pending: { n: '역할 대기', short: '대기' },
 }
-export const ROLE_PICK = ['tm', 'sales', 'manager', 'admin']
+export const ROLE_PICK = ['tm', 'sales', 'lead', 'manager', 'admin']
 
-// 고객마다 역할별 담당 3명: 발굴(TM) → 대면 미팅(영업) → 계약 후 관리(샵관리)
+// 고객마다 역할별 담당: 발굴(TM) → 대면 미팅(영업) → 예비샵(팀장, 체험·위탁 7일) → 계약 후 관리(샵관리)
 export const DUTIES = [
   { k: 'tmId', role: 'tm', n: '발굴 TM' },
   { k: 'salesId', role: 'sales', n: '영업' },
+  { k: 'leadId', role: 'lead', n: '예비샵 팀장' },
   { k: 'managerId', role: 'manager', n: '샵관리' },
 ]
 // 영업은 고객 한 곳에 2명까지 (salesId = 주 담당, salesId2 = 함께 가는 영업)
 export const salesOf = (l) => [l?.salesId, l?.salesId2].filter(Boolean)
-export const OWNER_OF_STAGE = { new: 'tmId', called: 'tmId', booked: 'salesId', met: 'salesId', nego: 'salesId', won: 'managerId' }
+export const OWNER_OF_STAGE = { new: 'tmId', called: 'tmId', booked: 'salesId', met: 'salesId', nego: 'salesId', trial: 'leadId', undecided: 'leadId', won: 'managerId' }
 
 // 고객 단계. 미팅은 1차·2차로 나누지 않고 '미팅 N회'로 셉니다 (대표 결정 2026-10-28)
 export const STAGES = [
@@ -27,12 +29,25 @@ export const STAGES = [
   { k: 'booked', n: '미팅 예약', tone: 'violet' },
   { k: 'met', n: '미팅 진행', tone: 'teal' },
   { k: 'nego', n: '계약 협의', tone: 'amber' },
+  { k: 'trial', n: '예비샵', tone: 'violet' },
   { k: 'won', n: '파트너샵', tone: 'green' },
+  { k: 'undecided', n: '미결', tone: 'amber' },
   { k: 'hold', n: '보류', tone: 'gray' },
   { k: 'lost', n: '무산', tone: 'red' },
 ]
 export const STAGE = Object.fromEntries(STAGES.map((s) => [s.k, s]))
-export const OPEN_STAGES = ['new', 'called', 'booked', 'met', 'nego'] // = 예비샵
+export const OPEN_STAGES = ['new', 'called', 'booked', 'met', 'nego', 'trial'] // 아직 진행 중인 고객 (예비샵 = 'trial' 단계 하나)
+
+// 예비샵: 계약 협의 뒤 체험·위탁이 들어간 샵. 담당은 팀장, 1~7일차까지 카카오 채널·전화로 체크 → 파트너샵 또는 미결로 마무리
+export const TRIAL_TYPES = [{ k: 'trial', n: '체험' }, { k: 'consign', n: '위탁' }]
+export const TRIAL_TYPE = Object.fromEntries(TRIAL_TYPES.map((s) => [s.k, s]))
+export const TRIAL_VIA = [{ k: 'kakao', n: '카카오 채널' }, { k: 'phone', n: '전화' }]
+export const TRIAL_VIA_N = Object.fromEntries(TRIAL_VIA.map((s) => [s.k, s.n]))
+export const TRIAL_DAYS = 7
+/** 예비샵 며칠째 (시작일 = 1일차) */
+export const trialDay = (l, today) => (l?.trial?.start ? Math.floor((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${l.trial.start}T00:00:00Z`)) / 864e5) + 1 : 0)
+/** 오늘 체크해야 하는 일차 (1~7, 지난 날 빠진 것 포함). 없으면 [] */
+export const trialDue = (l, today) => { const n = Math.min(trialDay(l, today), TRIAL_DAYS); const out = []; for (let i = 1; i <= n; i++) if (!l.trial?.checks?.[i]) out.push(i); return out }
 export const stageLabel = (l) => (l.stage === 'met' ? `미팅 ${l.meetings || 1}회` : STAGE[l.stage]?.n || '발굴')
 
 export const CATEGORIES = ['건강·웰니스샵', '뷰티·피부샵', '카페', '헬스·PT', '필라테스·요가', '약국', '기타']
@@ -110,7 +125,7 @@ export const AGENTS = [
   { k: 'shop', n: '샵관리', dept: '파트너샵 관리팀', does: '재발주 시점 알림, 샵 현황 정리' },
   { k: 'finance', n: '정산', dept: '재무·정산', does: '영수증 읽기, 2만원 이상 승인 요청, 월말 정산서' },
   { k: 'marketing', n: '마케팅', dept: '마케팅·홍보', does: '블로그·인스타 초안, 금지 표현 검사, 발행 일정' },
-  { k: 'stock', n: '재고', dept: '물류·재고', does: '2차 개발 예정', later: true },
+  { k: 'stock', n: '재고', dept: '물류·재고', does: '미네랄 입고·출고 변동을 매일 저녁 담당 팀원 텔레그램으로' },
 ]
 export const AGENT = Object.fromEntries(AGENTS.map((a) => [a.k, a]))
 

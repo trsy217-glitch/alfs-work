@@ -74,7 +74,7 @@ export function briefingFor(member, data, now = kst()) {
   return { title, sections, text: toText(title, sections) }
 }
 
-const ACT_N = { call: '통화', book: '미팅 예약', meet: '미팅', contract: '계약', manage: '샵 관리', order: '주문', note: '메모', tg: '텔레그램 메모', ack: '예약 확인', check: '완료 체크', create: '고객 등록' }
+const ACT_N = { call: '통화', book: '미팅 예약', meet: '미팅', contract: '계약', manage: '샵 관리', order: '주문', note: '메모', tg: '텔레그램 메모', ack: '예약 확인', check: '완료 체크', create: '고객 등록', trial: '예비샵 지정', trialcheck: '예비샵 체크', trialend: '예비샵 마무리' }
 function doneToday(activity = [], uid) {
   const mine = activity.filter((a) => a.by === uid)
   const c = {}; mine.forEach((a) => { c[a.type] = (c[a.type] || 0) + 1 })
