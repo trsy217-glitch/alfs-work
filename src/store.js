@@ -10,6 +10,7 @@
 //   drives/{id}             차량운행일지 { uid, date, month, car, from, to, purpose, client, startKm, endKm, km, memo }
 //   receipts/{id}           영수증 사진 { img } (작게 줄인 JPEG)
 //   stock/{id}              미네랄 입고·출고 { kind:in|out, date, month, item, qty, unitPrice, amount, party, leadId, paid, by, memo } (shared/stock.js)
+//   minutes/{id}            팀회의 기록 { date, title(안건), agenda[], body, attendees[], reads{uid:at}, notes[{id,by,at,kind:edit|feedback,text}], createdBy, createdAt, updatedAt, updatedBy }
 //   ledger/{id}             미네랄이 아닌 매출·매입 { kind:sale|purchase, date, month, item, amount, party, paid, by, memo } (대표만)
 //   contents/{id}           마케팅 글 { channel, title, body, date, status, by, byAgent }
 //   agentRuns/{id}          에이전트가 한 일 (서버만 씀)
@@ -32,7 +33,7 @@ export const demo = isDemoMode
 // ── 체험 모드 저장소 ──
 const KEY = 'alfs_work_demo_v2'
 const listeners = new Set()
-const seed = () => ({ leads: {}, logs: {}, members: {}, invites: {}, activity: [], events: {}, expenses: {}, drives: {}, stock: {}, ledger: {}, yt: {}, receipts: {}, contents: {}, agentRuns: [], settings: {} })
+const seed = () => ({ leads: {}, logs: {}, members: {}, invites: {}, activity: [], events: {}, expenses: {}, drives: {}, stock: {}, ledger: {}, minutes: {}, yt: {}, receipts: {}, contents: {}, agentRuns: [], settings: {} })
 const load = () => ({ ...seed(), ...(ls.get(KEY) || {}) })
 const save = (s) => { ls.set(KEY, s); listeners.forEach((f) => f()) }
 const sub = (f) => { listeners.add(f); f(); return () => listeners.delete(f) }
@@ -168,6 +169,26 @@ export async function deleteLead(lead) {
   if (demo) { const s = load(); delete s.leads[lead.id]; delete s.logs[lead.id]; save(s); return }
   await deleteDoc(doc(db, 'leads', lead.id))
 }
+/** 기록에 댓글(덧붙임 글) — 기록 본문은 그대로 두고 아래에 이어 붙임. 팀 소식(activity)에도 한 줄 남김 */
+export async function addLogComment(user, lead, log, text) {
+  const c = { id: newId(), by: user.id, at: iso(), text: text.slice(0, 1000) }
+  const comments = [...(log.comments || []), c]
+  const row = actRow(lead, { type: 'comment', by: user.id, at: c.at, text: c.text })
+  if (demo) {
+    const s = load(); const g = (s.logs[lead.id] || []).find((x) => x.id === log.id); if (g) g.comments = comments
+    s.activity.push({ id: newId(), ...row }); save(s); return c
+  }
+  const b = writeBatch(db)
+  b.update(doc(db, 'leads', lead.id, 'logs', log.id), { comments })
+  b.set(doc(collection(db, 'activity')), row)
+  await b.commit()
+  return c
+}
+export async function deleteLogComment(lead, log, commentId) {
+  const comments = (log.comments || []).filter((c) => c.id !== commentId)
+  if (demo) { const s = load(); const g = (s.logs[lead.id] || []).find((x) => x.id === log.id); if (g) g.comments = comments; save(s); return }
+  await updateDoc(doc(db, 'leads', lead.id, 'logs', log.id), { comments })
+}
 /** 기록 한 건 지우기 (쓴 사람 또는 대표) */
 export async function deleteLog(lead, log) {
   if (demo) { const s = load(); s.logs[lead.id] = (s.logs[lead.id] || []).filter((g) => g.id !== log.id); save(s); return }
@@ -252,6 +273,41 @@ function bookApi(col) {
   }
 }
 export const stockApi = bookApi('stock')
+
+// ── 팀회의 기록 ──
+export const minutesApi = {
+  watch(cb) {
+    if (demo) return sub(() => cb(Object.values(load().minutes || {})))
+    return snap(query(collection(db, 'minutes'), orderBy('date', 'desc'), limit(300)), cb)
+  },
+  async add(user, item) {
+    const id = newId()
+    const row = { ...item, reads: { [user.id]: iso() }, notes: [], createdBy: user.id, createdAt: iso(), updatedAt: iso(), updatedBy: user.id }
+    if (demo) { const s = load(); (s.minutes ||= {})[id] = { id, ...row }; save(s); return { id, ...row } }
+    await setDoc(doc(db, 'minutes', id), row)
+    return { id, ...row }
+  },
+  /** 회의 내용 고치기 — 고친 내역은 '수정·피드백'에 자동으로 남음 */
+  async edit(user, it, patch, summary) {
+    const note = { id: newId(), by: user.id, at: iso(), kind: 'edit', text: summary.slice(0, 200) }
+    const next = { ...patch, updatedAt: iso(), updatedBy: user.id, notes: [...(it.notes || []), note] }
+    if (demo) { const s = load(); Object.assign(s.minutes[it.id], next); save(s); return }
+    await updateDoc(doc(db, 'minutes', it.id), next)
+  },
+  async read(user, it) {
+    if (demo) { const s = load(); (s.minutes[it.id].reads ||= {})[user.id] = iso(); save(s); return }
+    await updateDoc(doc(db, 'minutes', it.id), { [`reads.${user.id}`]: iso() })
+  },
+  async feedback(user, it, text) {
+    const note = { id: newId(), by: user.id, at: iso(), kind: 'feedback', text: text.slice(0, 500) }
+    if (demo) { const s = load(); (s.minutes[it.id].notes ||= []).push(note); save(s); return }
+    await updateDoc(doc(db, 'minutes', it.id), { notes: [...(it.notes || []), note] })
+  },
+  async remove(it) {
+    if (demo) { const s = load(); delete s.minutes[it.id]; save(s); return }
+    await deleteDoc(doc(db, 'minutes', it.id))
+  },
+}
 export const ledgerApi = bookApi('ledger')
 
 // ── 차량운행일지 ──

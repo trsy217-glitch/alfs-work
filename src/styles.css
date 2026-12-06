@@ -731,3 +731,87 @@ a.btn-mini { text-decoration: none; }
 .locked-page { display: grid; gap: 10px; }
 .locked-row { cursor: default; color: var(--ink3, var(--ink2)); letter-spacing: .08em; }
 .locked-sum .sum-t { letter-spacing: .1em; }
+
+/* 팀회의 */
+.xthumb.mtg-date { display: grid; place-items: center; line-height: 1.05; background: var(--navy-soft); color: var(--navy); }
+.xthumb.mtg-date b { font-size: 15px; }
+.xthumb.mtg-date small { font-size: 10px; }
+.xthumb.mtg-date.is-new { background: var(--navy); color: #fff; }
+.dot-new { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--bad); margin-right: 6px; vertical-align: middle; }
+.mtg-head { display: grid; gap: 2px; }
+.mtg-agenda { margin: 4px 0 0; padding-left: 20px; display: grid; gap: 3px; }
+.mtg-text { white-space: pre-wrap; word-break: keep-all; line-height: 1.6; }
+.mtg-body { gap: 6px; }
+.xthumb.is-read { background: var(--good-soft); color: var(--good); font-weight: 700; }
+.xthumb.is-unread { background: var(--surface); color: var(--ink2); border: 1px dashed var(--line); }
+.mtg-reader { cursor: default; }
+.mtg-fb-form { display: grid; gap: 8px; }
+.mtg-note { gap: 4px; }
+.mtg-note.edit { border-style: dashed; }
+.chips-wrap { display: flex; flex-wrap: wrap; gap: 6px; }
+.chips-wrap .chip { border: 1px solid var(--line); border-radius: 999px; padding: 6px 12px; background: var(--surface); color: var(--ink2); font-size: 13px; }
+.chips-wrap .chip[aria-pressed="true"] { background: var(--navy-soft); color: var(--navy); border-color: var(--navy); font-weight: 600; }
+.mtg-done { color: var(--good); border-color: var(--good-soft); cursor: default; display: inline-flex; align-items: center; justify-content: center; }
+
+/* 기록 규칙 · 기록 댓글 */
+.rule-line { font-size: 12px; color: var(--navy); background: var(--navy-soft); border-radius: 8px; padding: 7px 10px; margin: 0 0 4px; line-height: 1.5; }
+.warn-hint { color: var(--warn); background: var(--warn-soft); border-radius: 8px; padding: 6px 9px; }
+.log-cmts { margin-top: 8px; display: grid; gap: 6px; }
+.log-cmt { border-left: 2px solid var(--line); padding: 2px 0 2px 9px; display: grid; gap: 2px; }
+.log-cmt-t { white-space: pre-wrap; font-size: 13.5px; line-height: 1.5; }
+.log-reply { justify-self: start; background: none; border: 0; padding: 2px 0; color: var(--navy); font-size: 12.5px; font-weight: 600; cursor: pointer; }
+.cmt-box { display: grid; gap: 6px; }
+.cmt-actions { display: flex; justify-content: flex-end; align-items: center; gap: 12px; }
+.btn-sm { padding: 7px 14px; font-size: 13px; min-height: 0; }
+.log-cmt .log-del { margin-left: 8px; }
+
+/* 일정 — 주간 시간표 (한 시간 한 줄) */
+.tgrid { display: grid; border: 1px solid var(--line2); border-radius: var(--r-lg); overflow: hidden; background: var(--surface2); }
+.tg-row { display: grid; grid-template-columns: 40px repeat(7, minmax(0, 1fr)); align-items: stretch; width: 100%; border: 0; border-top: 1px solid var(--line2); background: none; padding: 0; text-align: left; color: inherit; font: inherit; min-height: 30px; cursor: pointer; }
+.tg-head { cursor: default; border-top: 0; background: var(--surface); position: sticky; top: 0; z-index: 1; }
+.tg-time { font-size: 11px; color: var(--ink2); padding: 7px 4px 0 6px; font-variant-numeric: tabular-nums; }
+.tg-day { text-align: center; font-size: 12px; padding: 6px 0; color: var(--ink2); display: grid; line-height: 1.2; }
+.tg-day b { font-size: 11px; font-weight: 600; }
+.tg-day.is-today { color: var(--navy); font-weight: 700; }
+.tg-cell { border-left: 1px solid var(--line2); padding: 3px 2px; display: grid; gap: 2px; align-content: start; min-width: 0; }
+.tg-cell.is-today { background: var(--navy-soft); }
+.tg-chip { display: block; font-style: normal; font-size: 10.5px; line-height: 1.35; padding: 1px 4px; border-radius: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tg-chip.done { opacity: .45; text-decoration: line-through; }
+.tg-more { font-style: normal; font-size: 10px; color: var(--ink2); padding-left: 3px; }
+.tg-edge { background: var(--surface); }
+.tg-edge .tg-time { font-weight: 600; color: var(--navy); }
+.tg-row.is-now .tg-time { color: var(--bad); font-weight: 700; }
+.tg-row:hover:not(.tg-head) { background: var(--navy-soft); }
+.tg-block.is-open > .tg-row { background: var(--navy-soft); }
+.tg-detail { padding: 10px; display: grid; gap: 8px; border-top: 1px dashed var(--line); background: var(--surface); }
+.tg-detail-h { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.tg-add { display: grid; gap: 6px; }
+.tg-add-days { display: flex; flex-wrap: wrap; gap: 5px; }
+.tg-add-days .chip, .tg-add .chip { border: 1px solid var(--line); border-radius: 999px; padding: 5px 10px; background: var(--surface2); color: var(--navy); font-size: 12.5px; }
+
+/* 일정 — 월간 캘린더 */
+.mgrid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); border: 1px solid var(--line2); border-radius: var(--r-lg); overflow: hidden; background: var(--surface2); }
+.mg-dow { text-align: center; font-size: 11.5px; color: var(--ink2); padding: 6px 0; background: var(--surface); }
+.mg-day { border: 0; border-top: 1px solid var(--line2); border-left: 1px solid var(--line2); background: none; min-height: 74px; padding: 3px 2px; display: grid; align-content: start; gap: 2px; text-align: left; color: inherit; font: inherit; cursor: pointer; min-width: 0; }
+.mg-day:nth-child(7n + 8) { border-left: 0; }
+.mg-day b { font-size: 12px; padding-left: 3px; }
+.mg-day.is-out { opacity: .4; }
+.mg-day.is-today b { color: #fff; background: var(--navy); border-radius: 999px; padding: 0 6px; justify-self: start; }
+.mg-day.is-sel { background: var(--navy-soft); }
+.mg-item { display: block; font-style: normal; font-size: 10.5px; line-height: 1.35; padding: 1px 3px; border-radius: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mg-item em { font-style: normal; opacity: .75; margin-right: 3px; }
+.mg-item.done { opacity: .45; text-decoration: line-through; }
+.mg-more { font-style: normal; font-size: 10px; color: var(--ink2); padding-left: 3px; }
+.mg-sel { margin-top: 2px; }
+@media (min-width: 900px) { .tg-row { grid-template-columns: 64px repeat(7, minmax(0, 1fr)); min-height: 34px; } .tg-chip { font-size: 12px; } .mg-day { min-height: 104px; } .mg-item { font-size: 12px; } }
+@media (max-width: 600px) { .mg-item em { display: none; } .mg-item { font-size: 10px; padding: 1px 2px; } }
+
+/* 고객 상담기록 (미팅 결과) */
+.cform { border: 1px solid var(--line2); border-radius: var(--r-md, 12px); padding: 10px 12px 12px; margin: 0; display: grid; gap: 8px; min-width: 0; }
+.cform legend { font-size: 12.5px; font-weight: 700; color: var(--navy); padding: 0 6px; }
+.cform legend small { font-weight: 400; color: var(--ink2); }
+.consult-card { gap: 6px; border-left: 3px solid var(--navy); }
+.consult-h { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.chance-high { color: var(--good); }
+.chance-mid { color: var(--warn); }
+.chance-low { color: var(--bad); }

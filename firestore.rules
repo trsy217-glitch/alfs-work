@@ -48,7 +48,8 @@ service cloud.firestore {
       match /logs/{logId} {
         allow read: if isMember();
         allow create: if isMember() && request.resource.data.by == request.auth.uid;
-        allow update: if false;
+        // 기록 본문은 못 고치고, 댓글(덧붙임 글)만 이어 붙이거나 지울 수 있음
+        allow update: if isMember() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['comments']);
         allow delete: if isAdmin() || (isMember() && resource.data.by == request.auth.uid);
       }
     }
@@ -75,6 +76,13 @@ service cloud.firestore {
       allow update: if isAdmin() || (isMember() && resource.data.createdBy == request.auth.uid
         && request.resource.data.createdBy == resource.data.createdBy);
       allow delete: if isAdmin();
+    }
+    // 팀회의 기록 — 팀원 누구나 쓰고 읽음 체크·수정·피드백, 삭제는 대표 또는 쓴 사람
+    match /minutes/{id} {
+      allow read: if isMember();
+      allow create: if isMember() && request.resource.data.createdBy == request.auth.uid;
+      allow update: if isMember() && request.resource.data.createdBy == resource.data.createdBy;
+      allow delete: if isAdmin() || (isMember() && resource.data.createdBy == request.auth.uid);
     }
     // 매출·매입 장부 (미네랄 아닌 것) — 대표만
     match /ledger/{id} {

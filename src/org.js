@@ -37,6 +37,7 @@ export const TABS = [
   { k: 'marketing', n: '마케팅' },
   { k: 'schedule', n: '일정' },
   { k: 'report', n: '리포트' },
+  { k: 'meeting', n: '팀회의' },
   { k: 'agents', n: 'AI 비서팀' },
   { k: 'team', n: '설정' },
 ]

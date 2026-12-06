@@ -7,7 +7,7 @@ import { STOCK_KIND, stockLevels } from './stock.js'
 
 const ACT_N = {
   create: '고객 등록', call: '통화', book: '미팅 예약', ack: '예약 확인', meet: '미팅 결과', contract: '계약', manage: '샵 관리', order: '주문',
-  note: '메모', tg: '텔레그램 메모', check: '완료 체크', stage: '단계 변경', assign: '담당 변경', trial: '예비샵 지정', trialcheck: '예비샵 체크', trialend: '예비샵 마무리',
+  note: '메모', tg: '텔레그램 메모', check: '완료 체크', stage: '단계 변경', assign: '담당 변경', trial: '예비샵 지정', trialcheck: '예비샵 체크', trialend: '예비샵 마무리', comment: '댓글',
 }
 const n = (v) => (Number(v) || 0).toLocaleString('ko-KR')
 const nameOf = (members, id) => members.find((m) => m.id === id)?.name || (id === 'agent' ? 'AI 비서' : '')

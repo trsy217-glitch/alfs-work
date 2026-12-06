@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { act, callAgent, deleteLead, deleteLog, watchLogs } from '../store.js'
+import { act, callAgent, deleteLead, deleteLog, watchLogs, addLogComment, deleteLogComment } from '../store.js'
 import {
   AGENT, CALL_RESULTS, CALL_RESULT, CONTRACT, CONTRACT_STATUS, DUTIES, MEETING_NEXT, OWNER_OF_STAGE, OPEN_STAGES, ROLES, DEFAULT_REORDER_DAYS, salesOf,
 } from '../../shared/constants.js'
@@ -7,6 +7,7 @@ import { nextReorder } from '../../shared/work.js'
 import { addDays, fmtAgo, fmtPhone, fmtWhen, nowLocal, telHref, todayStr, won } from '../../shared/time.js'
 import { Chips, Icon, PersonPick, Sheet, StagePill, moneyInput, parseMoney, useSave } from '../ui.jsx'
 import { TrialStartSheet } from './Trial.jsx'
+import { CALL_NEXT, CALL_RULE_TEXT, CHANCE, CHANCE_N, CONCERNS, CONCERNS_N, DECIDER, DECIDER_N, INTEREST, MEET_RULE_TEXT, MIN_CALL, REACTION, REJECT_WHY, TIMING, TIMING_N, WHO, callText, checkCall, checkMeet, consultSummary, meetText } from '../../shared/recordRules.js'
 import { LeadForm, canDeleteLead } from './Leads.jsx'
 
 /** 각자 맡은 영역만 기록·수정, 나머지는 보기만. 대표는 전부 */
@@ -22,7 +23,7 @@ export function areaOf(ctx, l) {
 
 const LOG_LABEL = {
   create: '고객 등록', call: '통화', manage: '샵 관리', check: '완료 체크', book: '미팅 예약', ack: '예약 확인', meet: '미팅 결과', contract: '계약',
-  note: '메모', assign: '담당 변경', stage: '단계 변경', order: '주문', prep: '다음 미팅 준비', tg: '텔레그램 메모', trial: '예비샵 지정', trialcheck: '예비샵 체크', trialend: '예비샵 마무리',
+  note: '메모', assign: '담당 변경', stage: '단계 변경', order: '주문', prep: '다음 미팅 준비', tg: '텔레그램 메모', trial: '예비샵 지정', trialcheck: '예비샵 체크', trialend: '예비샵 마무리', comment: '댓글',
 }
 
 export default function LeadDetail({ lead: l, ctx, onClose }) {
@@ -114,6 +115,7 @@ export default function LeadDetail({ lead: l, ctx, onClose }) {
               </button>
             )}
 
+            <ConsultCard c={l.consult} />
             {(isOpen || l.stage === 'won') && <MeetingPrep l={l} logs={logs} ctx={ctx} canMake={can.sales || can.tm} />}
 
             <h3 className="d-sec">기록하기</h3>
@@ -134,7 +136,7 @@ export default function LeadDetail({ lead: l, ctx, onClose }) {
             <h3 className="h3">기록과 대화</h3>
             <div className="timeline">
               {logs.length === 0 && <p className="muted small">아직 기록이 없어요.</p>}
-              {logs.map((g) => <LogItem key={g.id} g={g} ctx={ctx} mine={g.by === uid} onDelete={(ctx.isAdmin || (g.by === uid && !g.agent)) && g.type !== 'create' ? async () => { try { await deleteLog(l, g); ctx.say('기록을 지웠어요') } catch { ctx.say('지우지 못했어요') } } : null} />)}
+              {logs.map((g) => <LogItem key={g.id} g={g} l={l} ctx={ctx} mine={g.by === uid} onDelete={(ctx.isAdmin || (g.by === uid && !g.agent)) && g.type !== 'create' ? async () => { try { await deleteLog(l, g); ctx.say('기록을 지웠어요') } catch { ctx.say('지우지 못했어요') } } : null} />)}
               <div ref={endRef} />
             </div>
           </div>
@@ -217,8 +219,10 @@ function prepFallback(l, logs) {
   return lines.join('\n')
 }
 
-function LogItem({ g, ctx, mine, onDelete }) {
+function LogItem({ g, l, ctx, mine, onDelete }) {
   const [sure, setSure] = useState(false)
+  const [replying, setReplying] = useState(false)
+  const comments = g.comments || []
   const agent = g.agent && AGENT[g.agent]
   const role = agent ? null : ctx.roleOf(g.by)
   let head = LOG_LABEL[g.type] || '기록'
@@ -240,6 +244,42 @@ function LogItem({ g, ctx, mine, onDelete }) {
       {g.type === 'check' && <div className="log-type">{head}</div>}
       {detail && <div className="log-d">{detail}</div>}
       {g.text && g.type !== 'check' && <div className="log-t">{g.text}</div>}
+      {g.type !== 'create' && (
+        <div className="log-cmts">
+          {comments.map((c) => (
+            <div key={c.id} className="log-cmt">
+              <span className="xs"><b>{ctx.nameOf(c.by)}</b> · {fmtAgo(c.at)}
+                {(ctx.isAdmin || c.by === ctx.user.id) && <button type="button" className="log-del" onClick={async () => { try { await deleteLogComment(l, g, c.id); ctx.say('댓글을 지웠어요') } catch { ctx.say('지우지 못했어요') } }}>삭제</button>}
+              </span>
+              <span className="log-cmt-t">{c.text}</span>
+            </div>
+          ))}
+          {replying
+            ? <CommentBox onCancel={() => setReplying(false)} onSend={async (t) => { await addLogComment(ctx.user, l, g, t); setReplying(false); ctx.say('댓글을 남겼어요') }} />
+            : <button type="button" className="log-reply" onClick={() => setReplying(true)}>{comments.length ? `댓글 ${comments.length} · 덧붙이기` : '댓글 달기'}</button>}
+        </div>
+      )}
+    </div>
+  )
+}
+
+function CommentBox({ onSend, onCancel }) {
+  const [t, setT] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+  const send = async () => {
+    if (!t.trim()) return
+    setBusy(true); setErr('')
+    try { await onSend(t.trim()) } catch { setErr('남기지 못했어요. Firestore 규칙이 게시됐는지 확인해 주세요.') } finally { setBusy(false) }
+  }
+  return (
+    <div className="cmt-box">
+      <textarea className="inp" rows={2} maxLength={1000} autoFocus value={t} onChange={(e) => setT(e.target.value)} placeholder="덧붙일 내용 · 예: 오후에 원장님이 카톡으로 샘플 2병 더 요청" onKeyDown={(e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) send() }} />
+      <div className="cmt-actions">
+        <button type="button" className="link" onClick={onCancel}>취소</button>
+        <button type="button" className="btn-primary btn-sm" disabled={busy || !t.trim()} onClick={send}>{busy ? '남기는 중…' : '댓글 남기기'}</button>
+      </div>
+      {err && <p className="err">{err}</p>}
     </div>
   )
 }
@@ -249,21 +289,37 @@ function CallSheet({ l, ctx, onClose }) {
   const [result, setResult] = useState('talked')
   const [next, setNext] = useState('')
   const [text, setText] = useState('')
+  const [who, setWho] = useState('')
+  const [interest, setInterest] = useState('')
+  const [nextAction, setNextAction] = useState('')
+  const [why, setWhy] = useState('')
   const { busy, err, setErr, save } = useSave(ctx, onClose)
-  const needNext = result === 'callback' || result === 'noanswer'
+  const needNext = result === 'callback' || result === 'noanswer' || (result === 'talked' && nextAction === 'recall')
+  const spoke = result === 'talked' || result === 'callback'
+  const rec = { result, who: spoke ? who : '', interest: result === 'talked' ? interest : '', nextAction: result === 'talked' ? nextAction : '', why: result === 'reject' ? why : '', text, nextCall: next }
+  const { warns } = checkCall(rec)
   return (
     <Sheet title="통화 기록" onClose={onClose} busy={busy} onSubmit={() => {
+      const { errors } = checkCall(rec)
+      if (errors.length) return setErr(errors.join(' '))
       if (needNext && !next) return setErr('다시 걸 날짜·시간을 정해 주세요.')
       const patch = { nextCall: needNext ? next : null }
       if (l.stage === 'new') patch.stage = 'called'
       if (result === 'reject') patch.stage = 'lost'
-      save(() => act(ctx.user, l, { type: 'call', result, nextCall: needNext ? next : null, text: text.trim() }, patch, { calls: 1 }), '통화를 기록했어요')
+      const extra = { who: rec.who, interest: rec.interest, nextAction: rec.nextAction, why: rec.why }
+      save(() => act(ctx.user, l, { type: 'call', result, nextCall: needNext ? next : null, ...extra, text: callText(rec) }, patch, { calls: 1 }), '통화를 기록했어요')
     }}>
+      <p className="rule-line">{CALL_RULE_TEXT}</p>
       <div className="field"><span>통화 결과</span><Chips items={CALL_RESULTS} value={result} onChange={setResult} /></div>
+      {spoke && <div className="field"><span>① 누구와 통화했나요</span><Chips items={WHO} value={who} onChange={setWho} /></div>}
+      {result === 'talked' && <div className="field"><span>② 관심도</span><Chips items={INTEREST} value={interest} onChange={setInterest} /></div>}
+      {result === 'reject' && <div className="field"><span>관심 없는 이유</span><Chips items={REJECT_WHY} value={why} onChange={setWhy} /></div>}
+      <label className="field"><span>③ 핵심 내용 {spoke ? `(${MIN_CALL}자 이상)` : '(선택)'}</span><textarea className="inp memo" rows={6} value={text} maxLength={4000} onChange={(e) => setText(e.target.value)} placeholder="관심 있어 한 점, 물어본 것, 걱정하는 점, 매장 상황" /></label>
+      {result === 'talked' && <div className="field"><span>④ 다음 행동</span><Chips items={CALL_NEXT} value={nextAction} onChange={setNextAction} /></div>}
       {needNext && <label className="field"><span>다시 걸 때</span><input type="datetime-local" className="inp" value={next} min={nowLocal()} onChange={(e) => setNext(e.target.value)} /></label>}
       {result === 'reject' && <p className="hint">'관심 없음'을 저장하면 이 고객은 무산 단계로 옮겨져요.</p>}
-      <label className="field"><span>통화 내용</span><textarea className="inp memo" rows={8} value={text} maxLength={4000} onChange={(e) => setText(e.target.value)} placeholder="관심 있어 한 점, 물어본 것, 다음에 할 이야기" /></label>
-      {result === 'talked' && <p className="hint">미팅이 잡혔다면 저장 후 '미팅 예약'을 눌러 영업에게 넘겨 주세요.</p>}
+      {result === 'talked' && nextAction === 'book' && <p className="hint">저장 후 '미팅 예약'을 눌러 영업에게 넘겨 주세요.</p>}
+      {warns.map((w) => <p key={w} className="hint warn-hint">{w}</p>)}
       {err && <p className="err">{err}</p>}
     </Sheet>
   )
@@ -304,15 +360,34 @@ function BookSheet({ l, ctx, onClose }) {
 }
 
 function MeetSheet({ l, ctx, onClose, onWon }) {
+  const prev = l.consult || {}
   const [next, setNext] = useState('booked')
   const [again, setAgain] = useState('')
+  const [who, setWho] = useState(prev.who || [])
+  const [decider, setDecider] = useState(prev.decider || '')
+  const [situation, setSituation] = useState('')
+  const [need, setNeed] = useState('')
   const [text, setText] = useState('')
+  const [reaction, setReaction] = useState('')
+  const [concerns, setConcerns] = useState([])
+  const [concern, setConcern] = useState('')
+  const [budget, setBudget] = useState('')
+  const [timing, setTiming] = useState(prev.timing || '')
+  const [chance, setChance] = useState('')
   const [todo, setTodo] = useState('')
+  const [due, setDue] = useState('')
+  const [why, setWhy] = useState('')
   const { busy, err, setErr, save } = useSave(ctx, onClose)
   const count = (l.meetings || 0) + 1
+  const first = count === 1
+  const closing = next === 'hold' || next === 'lost'
+  const rec = { who, decider, situation, need, text, reaction, concerns, concern, budget, timing, chance, todo: closing ? '' : todo, due: closing ? '' : due, why: closing ? why : '', next, apptAt: again }
+  const { warns } = checkMeet(rec)
+  const tog = (set) => (k) => set((a) => (a.includes(k) ? a.filter((x) => x !== k) : [...a, k]))
   return (
-    <Sheet title={`${count}번째 미팅 결과`} onClose={onClose} busy={busy} onSubmit={() => {
-      if (!text.trim()) return setErr('미팅에서 나눈 이야기를 적어 주세요.')
+    <Sheet title={first ? '첫 상담기록 (1번째 미팅)' : `${count}번째 미팅 상담기록`} onClose={onClose} busy={busy} onSubmit={() => {
+      const { errors } = checkMeet(rec)
+      if (errors.length) return setErr(errors.join(' '))
       if (next === 'booked' && !again) return setErr('다음 미팅 일시를 정해 주세요.')
       const label = MEETING_NEXT.find((o) => o.k === next).n
       const withAppt = (next === 'booked' || next === 'met') && again
@@ -323,21 +398,85 @@ function MeetSheet({ l, ctx, onClose, onWon }) {
           : next === 'won' ? { appt: null, apptAck: false, prep: null }
             : { stage: next, appt: null, apptAck: false, prep: null, ...(next === 'nego' && !l.contract ? { contract: { status: 'nego', amount: 0, date: '' } } : {}) }
       if (!l.salesId) patch.salesId = ctx.user.id
-      const full = [text.trim(), todo.trim() && `다음에 할 것: ${todo.trim()}`].filter(Boolean).join('\n')
+      const summary = consultSummary(rec, new Date().toISOString())
+      patch.consult = summary
+      // 기한이 있는 다음 할 일은 '샵 관리·후속' 일정으로 (계약 전이면 다음 통화로) 브리핑에 올라감
+      if (!closing && due && !withAppt) { if (next === 'won') patch.nextManage = `${due}T10:00`; else patch.nextCall = `${due}T10:00` }
       save(async () => {
-        await act(ctx.user, l, { type: 'meet', count, next, nextLabel: label, apptAt: withAppt ? again : null, text: full }, patch, { meetings: 1 })
+        await act(ctx.user, l, { type: 'meet', count, next, nextLabel: label, apptAt: withAppt ? again : null, consult: summary, text: meetText(rec) }, patch, { meetings: 1 })
         callAgent('after-meeting', { leadId: l.id })
         if (next === 'won') setTimeout(() => onWon?.(), 0)
-      }, next === 'won' ? '미팅 결과를 남겼어요. 계약 내용을 적어 주세요' : withAppt ? '저장했어요. 다음 미팅 준비 메모를 만들게요' : '미팅 결과를 남겼어요')
+      }, next === 'won' ? '상담기록을 남겼어요. 계약 내용을 적어 주세요' : withAppt ? '저장했어요. 다음 미팅 준비 메모를 만들게요' : '상담기록을 남겼어요')
     }}>
-      <label className="field"><span>미팅 내용</span><textarea className="inp memo" rows={9} value={text} maxLength={6000} onChange={(e) => setText(e.target.value)} placeholder="원장님 반응, 질문, 걱정하는 점, 매장 상황" /></label>
-      <label className="field"><span>다음에 할 것·약속 (선택)</span><textarea className="inp memo" rows={3} value={todo} maxLength={1000} onChange={(e) => setTodo(e.target.value)} placeholder="예: 시음 샘플 2병, 진열대 사진 보내기" /></label>
-      <div className="field"><span>다음 단계</span><Chips items={MEETING_NEXT} value={next} onChange={setNext} /></div>
-      {(next === 'booked' || next === 'met') && <label className="field"><span>다음 미팅 일시{next === 'met' ? ' (정해졌으면)' : ''}</span><input type="datetime-local" className="inp" value={again} onChange={(e) => setAgain(e.target.value)} /></label>}
-      {next === 'won' && <p className="hint">저장하면 바로 '계약 상황' 창이 열려요. 계약 완료로 저장하면 파트너샵으로 옮겨져요.</p>}
-      <p className="hint">저장하면 영업지원 에이전트가 이 기록을 읽고 다음 미팅에서 할 이야기와 준비할 것을 정리해 둡니다.</p>
+      <p className="rule-line">{MEET_RULE_TEXT}</p>
+
+      <fieldset className="cform"><legend>1 · 상담 개요</legend>
+        <div className="field"><span>만난 사람 *</span>
+          <div className="chips-wrap">{WHO.map((o) => <button type="button" key={o.k} className="chip" aria-pressed={who.includes(o.k)} onClick={() => tog(setWho)(o.k)}>{o.n}</button>)}</div>
+        </div>
+        <div className="field"><span>결정권자 *</span><Chips items={DECIDER} value={decider} onChange={setDecider} /></div>
+      </fieldset>
+
+      {first && (
+        <fieldset className="cform"><legend>2 · 매장 현황 <small>(선택)</small></legend>
+          <textarea className="inp memo" rows={2} maxLength={300} value={situation} onChange={(e) => setSituation(e.target.value)} placeholder="주 고객층, 지금 파는 제품·음료, 하루 손님 수, 진열 공간" />
+        </fieldset>
+      )}
+
+      <fieldset className="cform"><legend>{first ? 3 : 2} · 고객 고민·원하는 것 *</legend>
+        <textarea className="inp memo" rows={2} maxLength={400} value={need} onChange={(e) => setNeed(e.target.value)} placeholder="원장님이 한 말 그대로. 예: '재방문 손님한테 팔 게 마땅치 않다'" />
+      </fieldset>
+
+      <fieldset className="cform"><legend>{first ? 4 : 3} · 제안한 내용 · 고객 반응 *</legend>
+        <Chips items={REACTION} value={reaction} onChange={setReaction} />
+        <textarea className="inp memo" rows={5} maxLength={6000} value={text} onChange={(e) => setText(e.target.value)} placeholder="무엇을 보여주고 제안했는지, 원장님이 어디에 관심을 보였는지" />
+      </fieldset>
+
+      <fieldset className="cform"><legend>{first ? 5 : 4} · 걱정·반대 의견 <small>(있으면)</small></legend>
+        <div className="chips-wrap">{CONCERNS.map((o) => <button type="button" key={o.k} className="chip" aria-pressed={concerns.includes(o.k)} onClick={() => tog(setConcerns)(o.k)}>{o.n}</button>)}</div>
+        <input className="inp" maxLength={200} value={concern} onChange={(e) => setConcern(e.target.value)} placeholder="자세히: 예) 한 병 가격이 회원가보다 높다고 느낌" />
+      </fieldset>
+
+      <fieldset className="cform"><legend>{first ? 6 : 5} · 구매 조건 · 계약 가능성</legend>
+        <input className="inp" maxLength={60} value={budget} onChange={(e) => setBudget(e.target.value)} placeholder="첫 발주 규모 감 (선택) — 예: 체험 6병 후 20병" />
+        <div className="field"><span>결정 시점</span><Chips items={TIMING} value={timing} onChange={setTiming} /></div>
+        <div className="field"><span>계약 가능성 *</span><Chips items={CHANCE} value={chance} onChange={setChance} /></div>
+      </fieldset>
+
+      <fieldset className="cform"><legend>{first ? 7 : 6} · 합의 · 다음 단계 *</legend>
+        <Chips items={MEETING_NEXT} value={next} onChange={setNext} />
+        {(next === 'booked' || next === 'met') && <label className="field"><span>다음 미팅 일시{next === 'met' ? ' (정해졌으면)' : ''}</span><input type="datetime-local" className="inp" value={again} onChange={(e) => setAgain(e.target.value)} /></label>}
+        {closing
+          ? <textarea className="inp memo" rows={2} maxLength={500} value={why} onChange={(e) => setWhy(e.target.value)} placeholder={`${next === 'hold' ? '보류' : '무산'} 이유 — 예: 연말까지 결정 보류`} />
+          : <div className="row2">
+              <label className="field"><span>합의한 다음 할 일</span><input className="inp" maxLength={120} value={todo} onChange={(e) => setTodo(e.target.value)} placeholder="예: 견적서·체험 키트 보내기" /></label>
+              <label className="field"><span>기한</span><input type="date" className="inp" value={due} onChange={(e) => setDue(e.target.value)} /></label>
+            </div>}
+        {next === 'won' && <p className="hint">저장하면 바로 '계약 상황' 창이 열려요. 계약 완료로 저장하면 파트너샵으로 옮겨져요.</p>}
+      </fieldset>
+
+      {warns.map((w) => <p key={w} className="hint warn-hint">{w}</p>)}
+      <p className="hint">저장하면 고객 카드 맨 위에 '상담 요약'이 남고, 영업지원 에이전트가 다음 미팅에서 할 이야기와 준비할 것을 정리해 둡니다.</p>
       {err && <p className="err">{err}</p>}
     </Sheet>
+  )
+}
+
+/** 고객 카드 위쪽 — 가장 최근 상담기록 요약 */
+function ConsultCard({ c }) {
+  if (!c?.at) return null
+  const row = (k, v) => (v ? <><dt>{k}</dt><dd>{v}</dd></> : null)
+  return (
+    <section className="card consult-card">
+      <div className="consult-h"><b>상담 요약</b><span className="muted small">{fmtAgo(c.at)} · 가능성 <b className={`chance-${c.chance}`}>{CHANCE_N[c.chance] || '—'}</b></span></div>
+      <dl className="kv">
+        {row('결정권자', DECIDER_N[c.decider])}
+        {row('고민', c.need)}
+        {row('걱정', [(c.concerns || []).map((k) => CONCERNS_N[k]).join(', '), c.concern].filter(Boolean).join(' — '))}
+        {row('조건', [c.budget, c.timing && `결정 ${TIMING_N[c.timing]}`].filter(Boolean).join(' · '))}
+        {row('다음 할 일', c.todo && `${c.todo}${c.due ? ` (${c.due.slice(5).replace('-', '/')}까지)` : ''}`)}
+      </dl>
+    </section>
   )
 }
 

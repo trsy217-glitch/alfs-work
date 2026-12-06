@@ -17,6 +17,7 @@ const leads = {
   h: L('h', { name: '상수 웰니스룸', person: '오원장', phone: '01033334444', region: '상수동', category: '건강·웰니스샵', stage: 'trial', meetings: 2, leadId: 'u5', trial: { type: 'consign', start: D(-3), checks: { 1: { at: iso(-3), by: 'u5', via: 'kakao', note: '위탁 6병 입고 확인' }, 2: { at: iso(-2), by: 'u5', via: 'phone', note: '손님 시음 반응 좋음' } } }, lastText: '위탁 3일차', lastBy: 'u5' }),
   g: L('g', { name: '공덕 약손약국', phone: '0277778888', region: '공덕동', category: '약국', stage: 'won', orders: 1, contract: { status: 'won', amount: 600000, date: D(-20) }, partner: { since: D(-20), cycleDays: 60, lastOrderAt: D(-20), nextReorder: D(40) }, nextManage: `${D(3)}T15:00`, lastBy: 'u4', lastText: '진열 점검 예정' }),
 }
+const minutes = { m1: { id: 'm1', date: D(-1), title: '12월 첫째 주 영업 회의', agenda: ['예비샵 진행 상황', '12월 체험 행사 일정', '미네랄 재고 발주'], body: '1. 상수 웰니스룸 위탁 3일차 — 반응 좋음, 7일차에 파트너샵 전환 제안 (박팀장)\n2. 체험 세미나 12/10 상암 — 홍보물 이번 주 금요일까지 (황은경)\n3. 재고 280개 — 다음 주 300개 추가 입고 검토 (대표)', attendees: ['u1', 'u2', 'u3', 'u5'], reads: { u1: iso(-1), u3: iso(0, -3) }, notes: [{ id: 'n1', by: 'u3', at: iso(0, -2), kind: 'feedback', text: '2번 세미나 장소는 B136 아니고 1층 라운지로 바뀌었어요' }], createdBy: 'u1', createdAt: iso(-1), updatedAt: iso(-1), updatedBy: 'u1' } }
 const events = { ev1: { id: 'ev1', title: '오륜미네랄 체험 세미나', at: `${D(2)}T19:00`, place: '상암 IT타워 B136', who: 'all' } }
 const activity = [
   ['a', '망원동 초록카페', 'book', 'u2', iso(0, -2), '내일 아니고 오늘 2시로 확정'], ['c', '연남 스킨랩', 'call', 'u2', iso(0, -3), '오후에 다시 연락'], ['b', '상암 바디필라테스', 'meet', 'u3', iso(-1), '회원 이벤트로 시작하고 싶어 함'],
@@ -45,7 +46,7 @@ const agentRuns = [
   { id: 'r4', agent: 'sales', title: '다음 미팅 준비 · 상암 바디필라테스', at: iso(0, -5), output: '할 이야기 2개 · 준비물 2개', leadId: 'b', engine: 'Claude Haiku' },
   { id: 'r5', agent: 'marketing', title: '초안 2건', at: iso(-1), output: '블로그 1 · 인스타 1 (금지 표현 1개 표시)', engine: 'Gemini Flash-Lite' },
 ]
-const store = { members, leads, logs: { b: [{ id: 'l1', type: 'meet', by: 'u3', at: iso(-1), count: 2, text: '회원 대상 시음 이벤트로 시작하고 싶어 함. 가격 부담 질문.', nextLabel: '다시 미팅', apptAt: `${D(1)}T11:00` }, { id: 'l2', type: 'prep', by: 'agent', agent: 'sales', at: iso(0, -5), text: '다음 미팅 준비 메모를 만들었어요' }] }, invites: {}, activity, events, expenses, receipts: {}, contents, agentRuns, settings: {} }
+const store = { members, leads, logs: { b: [{ id: 'l1', type: 'meet', by: 'u3', at: iso(-1), count: 2, text: '회원 대상 시음 이벤트로 시작하고 싶어 함. 가격 부담 질문.', nextLabel: '다시 미팅', apptAt: `${D(1)}T11:00` }, { id: 'l2', type: 'prep', by: 'agent', agent: 'sales', at: iso(0, -5), text: '다음 미팅 준비 메모를 만들었어요' }] }, invites: {}, activity, events, expenses, receipts: {}, contents, agentRuns, settings: {}, minutes }
 const session = { id: 'u1', email: 'trsy217@gmail.com', name: '이소영' }
 
 // 미리보기 빌드에서만: 처음 열면 예시 데이터를 넣고 '대표 이소영'으로 바로 들어갑니다

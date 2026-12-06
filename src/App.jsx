@@ -23,6 +23,7 @@ import Team from './pages/Team.jsx'
 import Report from './pages/Report.jsx'
 import Stock from './pages/Stock.jsx'
 import Trial from './pages/Trial.jsx'
+import Meeting from './pages/Meeting.jsx'
 import './styles.css'
 
 export default function App() {
@@ -101,6 +102,7 @@ const LOCK_INFO = {
   trial: '체험·위탁 예비샵 · 팀장 7일 체크 → 파트너샵·미결', partners: '계약 후 관리·재발주',
   stock: '미네랄 입고·출고·결제 · 남은 재고', finance: '비용·영수증 · 매출·매입 · 차량운행일지',
   marketing: '콘텐츠·SNS·유튜브 스튜디오', schedule: '팀 일정', report: '주간 고객 리포트',
+  meeting: '팀회의 안건·기록 · 읽음 체크 · 수정·피드백',
   agents: 'AI 비서팀 에이전트 상태·기록', team: '팀원·역할·텔레그램 연결',
 }
 function Locked({ me, onOut }) {
@@ -227,6 +229,7 @@ function Main({ user, me, onOut }) {
                 : tab === 'marketing' ? <Marketing ctx={ctx} />
                   : tab === 'schedule' ? <Schedule ctx={ctx} />
                     : tab === 'report' ? <Report ctx={ctx} />
+                    : tab === 'meeting' ? <Meeting ctx={ctx} />
                     : tab === 'agents' ? <Agents ctx={ctx} />
                       : <Team ctx={ctx} onOut={onOut} />
 
