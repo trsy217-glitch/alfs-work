@@ -1,11 +1,15 @@
 // POST /api/app — 앱 화면에서 부르는 에이전트 (로그인한 팀원만)
 //   status · receipt · prep · after-meeting · draft · notify · weekSheet · bookSheet
+//   brainAsk · brainLearn · brainSync (알파 Brain) · job · jobKeep · jobNotify (업무 배정)
 import { adminReady, db, verifyUser, getSettings, agentOn, logRun } from './_lib/admin.js'
 import { hasClaude, hasGemini } from './_lib/ai.js'
 import { hasTelegram, send } from './_lib/tg.js'
 import { hasSheet, sendWeekToSheet, hasBookSheet, sendBookToSheet } from './_lib/sheet.js'
 import { mondayOf } from '../shared/report.js'
 import { kst } from '../shared/time.js'
+import { askBrain, syncBrain, runJob, keepJob } from './_lib/brain.js'
+import { pushOn } from './_lib/admin.js'
+import { esc, appUrl } from './_lib/tg.js'
 import { readReceipt, prepFor, draftContent, notifyBooking, notifyAck, notifyContent, askApproval } from './_lib/agents.js'
 
 export default async function handler(req, res) {
@@ -37,6 +41,8 @@ export default async function handler(req, res) {
         if (off('sales')) return
         const s = await db().collection('leads').doc(String(body.leadId || '')).get()
         if (!s.exists) return res.status(404).json({ error: '고객을 찾지 못했어요.' })
+        // 미팅·상담기록이 저장되면 이 고객을 바로 다시 학습 (실패해도 미팅 준비는 계속)
+        if (body.action === 'after-meeting') await syncBrain({ leadIds: [s.id] }).catch((e) => console.error('brain', e.message))
         if (body.action === 'after-meeting' && !s.data().appt) return res.json({ ok: true, skipped: true })
         const l = await prepFor(s.id)
         return res.json({ ok: true, prep: l.prep })
@@ -85,6 +91,42 @@ export default async function handler(req, res) {
         const r = await sendBookToSheet(month, who.member.name)
         if (!r.ok && who.member.role !== 'admin') return res.json({ ok: false }) // 팀원 화면엔 설정 안내를 보이지 않음
         return res.json(r)
+      }
+      case 'brainAsk': {
+        const q = String(body.q || '').trim().slice(0, 500)
+        if (!q) return res.status(400).json({ error: '물어볼 내용을 적어 주세요.' })
+        const r = await askBrain(q, { leadId: body.leadId ? String(body.leadId) : null, who: who.member })
+        await logRun('secretary', `질문 · ${q.slice(0, 60)}`, r.answer.slice(0, 600), { engine: r.engine, by: who.uid, leadId: body.leadId || null })
+        return res.json(r)
+      }
+      case 'brainLearn': {
+        const r = await syncBrain({ leadIds: [String(body.leadId || '')] })
+        return res.json({ ok: true, ...r })
+      }
+      case 'brainSync': {
+        if (who.member.role !== 'admin') return res.status(403).json({ error: '대표만 전체 학습을 돌릴 수 있어요.' })
+        const r = await syncBrain({ max: 40 })
+        await logRun('secretary', `Brain 학습 · 고객 ${r.leads}곳 · 새 지식 ${r.added}건`, `프로필 다시 학습 ${r.learned}곳`, { engine: '규칙', by: who.uid })
+        return res.json({ ok: true, ...r })
+      }
+      case 'job': {
+        const j = await db().collection('jobs').doc(String(body.id || '')).get()
+        if (!j.exists) return res.status(404).json({ error: '맡긴 일을 찾지 못했어요.' })
+        const agent = String(j.data().to || '').slice(3)
+        if (agent && agent !== 'auto' && off(agent)) return
+        const r = await runJob(j.id, who.member)
+        return res.json({ ok: true, status: r.status, agent: r.agent })
+      }
+      case 'jobKeep': return res.json({ ok: await keepJob(String(body.id || '')) })
+      case 'jobNotify': {
+        // 팀원에게 맡긴 일 — 수시 알림을 켜 두었으면 바로 텔레그램, 아니면 아침·저녁 브리핑에 들어감
+        const j = await db().collection('jobs').doc(String(body.id || '')).get()
+        if (!j.exists || j.data().by !== who.uid) return res.json({ ok: false })
+        if (!pushOn(settings)) return res.json({ ok: true, later: true })
+        const to = await db().collection('members').doc(String(j.data().to)).get()
+        if (!to.exists || !to.data().tgChatId) return res.json({ ok: false, reason: '받는 사람이 텔레그램을 연결하지 않았어요.' })
+        const r = await send(to.data().tgChatId, `<b>새 업무</b> · ${esc(who.member.name)}님이 맡겼어요\n${esc(j.data().title)}${j.data().due ? `\n기한 ${esc(j.data().due)}` : ''}`, [[{ text: '앱에서 보기', url: appUrl('hq') }]])
+        return res.json({ ok: !!r.ok })
       }
       default:
         return res.status(400).json({ error: '알 수 없는 요청' })

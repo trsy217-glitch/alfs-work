@@ -3,6 +3,7 @@ import { AGENT } from '../../shared/constants.js'
 import { buildTasks, isMine } from '../../shared/work.js'
 import { daysBetween, dayLabel, fmtAgo, kst, todayStr } from '../../shared/time.js'
 import { DEPTS, AGENT_FACE, agentState } from '../org.js'
+import Office from './Office.jsx'
 
 /* 본사 — 알프스를 가운데 둔 나선형 조직도(안쪽 바퀴 3개 · 바깥 바퀴 4개) + AI 비서팀 대기실 */
 export default function Hq({ ctx, runs }) {
@@ -46,8 +47,8 @@ export default function Hq({ ctx, runs }) {
       <section className="hq-head">
         <div>
           <p className="eyebrow">ALFS HQ · {dayLabel(today)} {n.time}</p>
-          <h1 className="hq-title">알프스 본사</h1>
-          <p className="muted">부서를 누르면 그 부서의 일로 들어갑니다.</p>
+          <h1 className="hq-title">알프스 사무실</h1>
+          <p className="muted">방을 누르면 그 부서로, 사람을 누르면 지금 하는 일이 보여요.</p>
         </div>
         <dl className="hq-stats">
           <div><dt>내 오늘 할 일</dt><dd className="num">{myToday}</dd></div>
@@ -57,41 +58,7 @@ export default function Hq({ ctx, runs }) {
         </dl>
       </section>
 
-      <section className="org" ref={wrap} style={{ height: H }} aria-label="알프스 조직도">
-        <svg className="org-svg" viewBox={`0 0 ${W} ${H}`} width={W} height={H} aria-hidden="true">
-          <defs>
-            <radialGradient id="core-glow"><stop offset="0" stopColor="var(--gold)" stopOpacity=".28" /><stop offset="1" stopColor="var(--gold)" stopOpacity="0" /></radialGradient>
-          </defs>
-          <circle cx={geo.cx} cy={geo.cy} r={narrow ? 110 : 170} fill="url(#core-glow)" />
-          {geo.path2 && <path d={geo.path2} className="spiral-base thin" />}
-          <path d={geo.path} className="spiral-base" />
-          <path d={geo.path} className="spiral-flow" />
-          {geo.nodes.map((p, i) => <line key={i} x1={p.sx} y1={p.sy} x2={p.x} y2={p.y} className="spoke" />)}
-          {!geo.radial && geo.nodes.map((p, i) => <circle key={`d${i}`} cx={p.sx} cy={p.sy} r="4" className="joint" />)}
-        </svg>
-
-        <div className="core" style={{ left: geo.cx, top: geo.cy }}>
-          <div className="core-ring" aria-hidden="true" />
-          <b>ALFS</b>
-          <span>알프스</span>
-          <small>대표 {ctx.people.find((m) => m.role === 'admin')?.name || '—'}</small>
-        </div>
-
-        {live.map(({ d, s }, i) => {
-          const p = geo.nodes[i]
-          const c = counts[d.k] || 0
-          return (
-            <button type="button" key={d.k} className={`dept ${d.later ? 'is-later' : ''}`} style={{ left: p.x, top: p.y, width: card.w }}
-              onClick={() => (d.later ? ctx.say('물류·재고는 2차 개발에서 열려요') : ctx.go(d.k))} aria-label={`${d.n} 열기`}>
-              <span className="dept-h"><b>{d.n}</b>{c > 0 && <i className="dept-n" title={label[d.k]}>{c}</i>}</span>
-              <span className="dept-sub">{d.sub}</span>
-              <span className="dept-team">
-                <span className={`bot-chip st-${s.st}`} title={`${AGENT[d.agent].n} 에이전트 · ${s.line}`}><em>{AGENT_FACE[d.agent]}</em><i /></span>
-              </span>
-            </button>
-          )
-        })}
-      </section>
+      <Office ctx={ctx} runs={runs} />
 
       <section className="lounge" aria-label="AI 비서팀 대기실">
         <div className="lounge-h">

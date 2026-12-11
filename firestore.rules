@@ -124,6 +124,19 @@ service cloud.firestore {
       allow update: if isAdmin() || (isMember() && resource.data.by == request.auth.uid && request.resource.data.by == request.auth.uid);
       allow delete: if isAdmin() || (isMember() && resource.data.by == request.auth.uid);
     }
+    // 업무 배정 (사무실) — 팀원 누구나 맡기고 보고, 맡긴 사람·받은 사람·대표가 상태를 바꿈
+    match /jobs/{id} {
+      allow read: if isMember();
+      allow create: if isMember() && request.resource.data.by == request.auth.uid && request.resource.data.status == 'todo';
+      allow update: if isAdmin() || (isMember() && (resource.data.by == request.auth.uid || resource.data.to == request.auth.uid)
+        && request.resource.data.by == resource.data.by && request.resource.data.to == resource.data.to);
+      allow delete: if isAdmin() || (isMember() && resource.data.by == request.auth.uid);
+    }
+    // 알파 Brain (지식 조각·고객별 학습 프로필·통계) — 서버만 쓰고 팀원은 읽기
+    match /brain/{id} { allow read: if isMember(); allow write: if false; }
+    match /customerBrain/{id} { allow read: if isMember(); allow write: if false; }
+    match /system/brain { allow read: if isMember(); allow write: if false; }
+
     // 에이전트 기록·설정
     match /agentRuns/{id} { allow read: if isMember(); allow write: if false; }
     match /settings/{id} { allow read: if isMember(); allow write: if isAdmin(); }

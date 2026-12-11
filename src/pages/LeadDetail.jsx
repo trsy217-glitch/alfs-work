@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { act, callAgent, deleteLead, deleteLog, watchLogs, addLogComment, deleteLogComment } from '../store.js'
+import { act, callAgent, deleteLead, deleteLog, watchLogs, addLogComment, deleteLogComment, watchCustomerBrain, brainAsk, brainLearn } from '../store.js'
 import {
   AGENT, CALL_RESULTS, CALL_RESULT, CONTRACT, CONTRACT_STATUS, DUTIES, MEETING_NEXT, OWNER_OF_STAGE, OPEN_STAGES, ROLES, DEFAULT_REORDER_DAYS, salesOf,
 } from '../../shared/constants.js'
@@ -116,6 +116,7 @@ export default function LeadDetail({ lead: l, ctx, onClose }) {
             )}
 
             <ConsultCard c={l.consult} />
+            <BrainCard l={l} ctx={ctx} />
             {(isOpen || l.stage === 'won') && <MeetingPrep l={l} logs={logs} ctx={ctx} canMake={can.sales || can.tm} />}
 
             <h3 className="d-sec">기록하기</h3>
@@ -401,7 +402,12 @@ function MeetSheet({ l, ctx, onClose, onWon }) {
       const summary = consultSummary(rec, new Date().toISOString())
       patch.consult = summary
       // 기한이 있는 다음 할 일은 '샵 관리·후속' 일정으로 (계약 전이면 다음 통화로) 브리핑에 올라감
-      if (!closing && due && !withAppt) { if (next === 'won') patch.nextManage = `${due}T10:00`; else patch.nextCall = `${due}T10:00` }
+      // 이미 잡혀 있는 앞으로의 일정은 덮어쓰지 않음 (비어 있거나 지난 날짜일 때만 채움)
+      if (!closing && due && !withAppt) {
+        const key = next === 'won' ? 'nextManage' : 'nextCall'
+        const cur = l[key]
+        if (!cur || cur.slice(0, 10) < todayStr()) patch[key] = `${due}T10:00`
+      }
       save(async () => {
         await act(ctx.user, l, { type: 'meet', count, next, nextLabel: label, apptAt: withAppt ? again : null, consult: summary, text: meetText(rec) }, patch, { meetings: 1 })
         callAgent('after-meeting', { leadId: l.id })
@@ -459,6 +465,39 @@ function MeetSheet({ l, ctx, onClose, onWon }) {
       <p className="hint">저장하면 고객 카드 맨 위에 '상담 요약'이 남고, 영업지원 에이전트가 다음 미팅에서 할 이야기와 준비할 것을 정리해 둡니다.</p>
       {err && <p className="err">{err}</p>}
     </Sheet>
+  )
+}
+
+/** 알파 Brain 이 이 고객에 대해 학습한 프로필 + 이 고객에 대해 묻기 (읽기 전용) */
+function BrainCard({ l, ctx }) {
+  const [p, setP] = useState(null)
+  const [q, setQ] = useState('')
+  const [ans, setAns] = useState(null)
+  const [busy, setBusy] = useState(false)
+  useEffect(() => watchCustomerBrain(l.id, setP), [l.id])
+  const ask = async (e) => { e.preventDefault(); if (!q.trim()) return; setBusy(true); setAns(await brainAsk(q.trim(), l.id)); setBusy(false) }
+  const learn = async () => { setBusy(true); const r = await brainLearn(l.id); setBusy(false); ctx.say(r.offline ? r.reason : r.error ? r.error : '다시 학습했어요') }
+  return (
+    <section className="card brain-card">
+      <div className="consult-h"><b>🧠 AI 학습 프로필</b><span className="muted small">{p ? `기록 ${p.facts}건 학습 · ${fmtAgo(p.updatedAt)}` : '아직 학습 전 · 기록이 쌓이면 30분 안에 학습해요'}</span></div>
+      {p && <>
+        <p className="brain-sum">{p.summary}</p>
+        {p.traits?.length > 0 && <div className="chips-wrap">{p.traits.map((t) => <span key={t} className="chip">{t}</span>)}</div>}
+        <dl className="kv">
+          {p.needs && <><dt>원하는 것</dt><dd>{p.needs}</dd></>}
+          {p.concerns && <><dt>걱정</dt><dd>{p.concerns}</dd></>}
+          {p.buying && <><dt>구매 패턴</dt><dd>{p.buying}</dd></>}
+          {p.next && <><dt>다음 행동</dt><dd><b>{p.next}</b></dd></>}
+          {p.risk && <><dt>놓칠 위험</dt><dd>{p.risk}</dd></>}
+        </dl>
+      </>}
+      <form className="brain-mini" onSubmit={ask}>
+        <input className="inp" value={q} maxLength={300} onChange={(e) => setQ(e.target.value)} placeholder="이 고객에 대해 알파에게 묻기 — 예: 지난번 가격 이야기 어떻게 됐지?" />
+        <button className="btn-ghost sm" disabled={busy}>{busy ? '…' : '묻기'}</button>
+      </form>
+      {ans && (ans.offline || ans.error ? <p className="hint warn-hint">{ans.reason || ans.error}</p> : <div className="brain-ans"><pre>{ans.answer}</pre>{ans.sources?.length > 0 && <p className="muted small">근거 {ans.sources.map((x) => `[${x.n}] ${x.text.slice(0, 40)}`).join(' · ')}</p>}</div>)}
+      <button type="button" className="link small" disabled={busy} onClick={learn}>지금 다시 학습</button>
+    </section>
   )
 }
 

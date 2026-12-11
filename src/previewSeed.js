@@ -46,7 +46,16 @@ const agentRuns = [
   { id: 'r4', agent: 'sales', title: '다음 미팅 준비 · 상암 바디필라테스', at: iso(0, -5), output: '할 이야기 2개 · 준비물 2개', leadId: 'b', engine: 'Claude Haiku' },
   { id: 'r5', agent: 'marketing', title: '초안 2건', at: iso(-1), output: '블로그 1 · 인스타 1 (금지 표현 1개 표시)', engine: 'Gemini Flash-Lite' },
 ]
-const store = { members, leads, logs: { b: [{ id: 'l1', type: 'meet', by: 'u3', at: iso(-1), count: 2, text: '회원 대상 시음 이벤트로 시작하고 싶어 함. 가격 부담 질문.', nextLabel: '다시 미팅', apptAt: `${D(1)}T11:00` }, { id: 'l2', type: 'prep', by: 'agent', agent: 'sales', at: iso(0, -5), text: '다음 미팅 준비 메모를 만들었어요' }] }, invites: {}, activity, events, expenses, receipts: {}, contents, agentRuns, settings: {}, minutes }
+const jobs = {
+  j1: { id: 'j1', title: '상암 바디필라테스 2차 미팅 제안서 초안', detail: '회원 시음 이벤트 중심으로', to: 'ai:sales', agent: 'sales', leadId: 'b', leadName: '상암 바디필라테스', due: D(1), by: 'u1', at: iso(0, -1), status: 'review', engine: 'Claude Haiku', doneAt: iso(0, -1), result: '상암 바디필라테스 · 회원 시음 이벤트 제안\n- 회원 대상 시음 데이(2주 1회)로 시작 [1]\n- 가격 부담 질문 → 체험 6병 후 정식 발주 제안 [1]\n확인할 것: 시음 컵·샘플 수량, 이벤트 날짜', sources: [{ n: 1, leadId: 'b', leadName: '상암 바디필라테스', kind: 'log', at: iso(-1), text: '회원 대상 시음 이벤트로 시작하고 싶어 함. 가격 부담 질문.' }] },
+  j2: { id: 'j2', title: '이번 주 합정·망원 신규 발굴 리스트 20곳', to: 'u2', due: D(2), by: 'u1', at: iso(0, -2), status: 'todo' },
+  j3: { id: 'j3', title: '연말 인스타 카드뉴스 3장 초안', to: 'ai:marketing', agent: 'marketing', by: 'u1', at: iso(0, -3), status: 'doing', startedAt: iso(0, -3) },
+}
+const customerBrain = {
+  b: { name: '상암 바디필라테스', summary: '회원 대상 시음 이벤트로 시작하고 싶어 하는 필라테스 센터. 가격에 민감하지만 회원 서비스에 관심이 큼.', needs: '회원에게 줄 차별화된 웰니스 서비스', concerns: '한 병 가격 부담', traits: ['원장 직접 결정', '데이터로 설득', '회원 반응 중시'], buying: '체험 소량 → 반응 보고 정식 발주', next: '시음 이벤트 날짜 확정 + 체험 6병 제안', risk: '가격 이야기만 길어지면 보류될 수 있음', facts: 6, stage: 'met', updatedAt: iso(0, -1), engine: 'Claude Haiku' },
+}
+const brainStats = { chunks: 26, customers: 4, embed: 'gemini-embedding-001', at: iso(0, -1) }
+const store = { jobs, customerBrain, brainStats, members, leads, logs: { b: [{ id: 'l1', type: 'meet', by: 'u3', at: iso(-1), count: 2, text: '회원 대상 시음 이벤트로 시작하고 싶어 함. 가격 부담 질문.', nextLabel: '다시 미팅', apptAt: `${D(1)}T11:00` }, { id: 'l2', type: 'prep', by: 'agent', agent: 'sales', at: iso(0, -5), text: '다음 미팅 준비 메모를 만들었어요' }] }, invites: {}, activity, events, expenses, receipts: {}, contents, agentRuns, settings: {}, minutes }
 const session = { id: 'u1', email: 'trsy217@gmail.com', name: '이소영' }
 
 // 미리보기 빌드에서만: 처음 열면 예시 데이터를 넣고 '대표 이소영'으로 바로 들어갑니다

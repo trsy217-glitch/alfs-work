@@ -15,6 +15,7 @@ import { weeklyReport, monthlySettlement } from '../shared/work.js'
 import { OPEN_STAGES } from '../shared/constants.js'
 import { kst, addDays, lastDayOfMonth, weekDays } from '../shared/time.js'
 import { hasSheet, sendWeekToSheet, hasBookSheet, sendBookToSheet } from './_lib/sheet.js'
+import { syncBrain } from './_lib/brain.js'
 
 const hm = (s) => { const [h, m] = String(s).split(':').map(Number); return h * 60 + (m || 0) }
 
@@ -107,6 +108,12 @@ export async function runCron(now) {
     for (const m of months) {
       try { const r = await sendBookToSheet(m, '자동 (매일 밤)'); if (r.ok) done.push(`book ${m}`); else console.error('book', r.reason) } catch (e) { console.error('book', e.message) }
     }
+  }
+
+  // 6) 알파 Brain — 바뀐 고객 기록·회의록을 지식으로 쌓고 고객별로 다시 학습 (30분마다, 한 번에 15곳)
+  if (!state.brainAt || Date.now() - Date.parse(state.brainAt) > 30 * 6e4) {
+    mark.brainAt = iso()
+    try { const r = await syncBrain({ max: 15 }); if (r.leads || r.added) done.push(`brain ${r.leads}곳 +${r.added}`) } catch (e) { console.error('brain', e.message) }
   }
 
   // 오래된 텔레그램 저장 대기 정리 (하루 지난 것)

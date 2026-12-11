@@ -97,7 +97,7 @@ function Join({ user, onOut }) {
 
 /* ─────────────── 권한 대기: 메뉴만 보기 ─────────────── */
 const LOCK_INFO = {
-  hq: '알프스 조직도와 AI 비서팀이 일하는 모습을 보는 첫 화면',
+  hq: '가상 사무실 — 부서별 방과 팀원·AI 비서팀이 일하는 모습을 보는 첫 화면',
   ceo: '대표 승인·직원 관리', scout: '전화 발굴 → 미팅 예약', sales: '대면 미팅 → 계약 협의',
   trial: '체험·위탁 예비샵 · 팀장 7일 체크 → 파트너샵·미결', partners: '계약 후 관리·재발주',
   stock: '미네랄 입고·출고·결제 · 남은 재고', finance: '비용·영수증 · 매출·매입 · 차량운행일지',
@@ -238,7 +238,7 @@ function Main({ user, me, onOut }) {
       <header className="hdr">
         <div className="hdr-row">
           {tab !== 'hq'
-            ? <button type="button" className="hdr-back" onClick={() => (openId ? setOpenId(null) : go('hq'))} aria-label={openId ? '목록으로' : '본사로'}>‹</button>
+            ? <button type="button" className="hdr-back" onClick={() => (openId ? setOpenId(null) : go('hq'))} aria-label={openId ? '목록으로' : '사무실로'}>‹</button>
             : <span className="hdr-mark" aria-hidden="true">◎</span>}
           <div className="hdr-crumb">
             <button type="button" className="brand" onClick={() => go('hq')}>ALFS<small>워크</small></button>

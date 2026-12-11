@@ -26,7 +26,7 @@ export const SCHEDULE = {
 
 // 상단 메뉴 (항상 보임)
 export const TABS = [
-  { k: 'hq', n: '본사' },
+  { k: 'hq', n: '사무실' },
   { k: 'ceo', n: '대표실' },
   { k: 'scout', n: '고객발굴' },
   { k: 'sales', n: '영업' },

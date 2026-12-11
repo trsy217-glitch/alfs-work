@@ -16,6 +16,8 @@
 //   agentRuns/{id}          에이전트가 한 일 (서버만 씀)
 //   yt/{id}                 유튜브 스튜디오 보관함 { kind: analysis|plan|channel|omni, title, by, at, data }
 //   settings/main           { approvalLimit, briefingTime, agents:{k:{on}} }
+//   jobs/{id}               업무 배정 (shared/jobs.js) — 사무실에서 팀원·AI 비서팀에게 맡김
+//   brain/{id} · customerBrain/{leadId} · system/brain   알파 Brain (서버만 씀, 팀원은 읽기)
 // 체험 모드(Firebase 값이 없을 때): 이 브라우저 localStorage 에만 저장, 빈 상태로 시작
 import {
   collection, doc, getDoc, getFirestore, onSnapshot, orderBy, query, limit, setDoc, updateDoc, deleteDoc, writeBatch, increment, deleteField, where,
@@ -24,6 +26,7 @@ import { app, auth, isDemoMode } from './firebase.js'
 import { ls } from './safeStorage.js'
 import { DEFAULT_APPROVAL_LIMIT } from '../shared/constants.js'
 import { activityRow } from '../shared/report.js'
+import { routeJob } from '../shared/jobs.js'
 
 const db = app ? getFirestore(app) : null
 const iso = () => new Date().toISOString()
@@ -33,7 +36,7 @@ export const demo = isDemoMode
 // ── 체험 모드 저장소 ──
 const KEY = 'alfs_work_demo_v2'
 const listeners = new Set()
-const seed = () => ({ leads: {}, logs: {}, members: {}, invites: {}, activity: [], events: {}, expenses: {}, drives: {}, stock: {}, ledger: {}, minutes: {}, yt: {}, receipts: {}, contents: {}, agentRuns: [], settings: {} })
+const seed = () => ({ leads: {}, logs: {}, members: {}, invites: {}, activity: [], events: {}, expenses: {}, drives: {}, stock: {}, ledger: {}, minutes: {}, yt: {}, receipts: {}, contents: {}, agentRuns: [], settings: {}, jobs: {}, customerBrain: {}, brainStats: null })
 const load = () => ({ ...seed(), ...(ls.get(KEY) || {}) })
 const save = (s) => { ls.set(KEY, s); listeners.forEach((f) => f()) }
 const sub = (f) => { listeners.add(f); f(); return () => listeners.delete(f) }
@@ -434,3 +437,49 @@ export async function importOldExpenses() {
   }
   return { moved, skipped }
 }
+
+// ── 업무 배정 (사무실) ──
+export const jobsApi = {
+  watch(cb) {
+    if (demo) return sub(() => cb(Object.values(load().jobs || {}).sort((a, b) => b.at.localeCompare(a.at))))
+    return snap(query(collection(db, 'jobs'), orderBy('at', 'desc'), limit(200)), cb)
+  },
+  async create(user, row) {
+    const id = newId()
+    const body = { title: String(row.title).trim().slice(0, 120), detail: String(row.detail || '').trim().slice(0, 1000), to: row.to, leadId: row.leadId || null, leadName: row.leadName || '', due: row.due || '', by: user.id, at: iso(), status: 'todo' }
+    if (demo) {
+      const s = load(); (s.jobs ||= {})[id] = { id, ...body }; save(s)
+      if (String(row.to).startsWith('ai:')) demoRunJob(id)
+      return { id, ...body }
+    }
+    await setDoc(doc(db, 'jobs', id), body)
+    return { id, ...body }
+  },
+  async update(user, j, patch) {
+    const next = { ...patch, updatedAt: iso(), updatedBy: user.id }
+    if (demo) { const s = load(); Object.assign(s.jobs[j.id], next); save(s); return }
+    await updateDoc(doc(db, 'jobs', j.id), next)
+  },
+  async remove(j) {
+    if (demo) { const s = load(); delete s.jobs[j.id]; save(s); return }
+    await deleteDoc(doc(db, 'jobs', j.id))
+  },
+}
+// 체험 모드: AI 가 모였다가 → 자리로 가서 일하고 → 검토 대기로 (실제 결과는 서버 연결 후)
+function demoRunJob(id) {
+  const step = (ms, f) => setTimeout(() => { const s = load(); const j = s.jobs?.[id]; if (!j) return; f(j); save(s) }, ms)
+  step(3500, (j) => { j.status = 'doing'; j.agent = j.to === 'ai:auto' ? routeJob(`${j.title} ${j.detail}`) : j.to.slice(3); j.startedAt = iso() })
+  step(11000, (j) => { j.status = 'review'; j.engine = '체험'; j.doneAt = iso(); j.result = `${j.title}\n- 체험 모드라 실제 내용은 만들지 않았어요.\n- Vercel에 서버 설정(FIREBASE_SERVICE_ACCOUNT · AI 키)이 되어 있으면, 쌓인 고객 기록을 근거로 초안을 씁니다.\n확인할 것: 내용 검토 후 '완료'` })
+}
+
+// ── 알파 Brain ──
+export function watchBrainStats(cb) {
+  if (demo) return sub(() => cb(load().brainStats || { chunks: 0, customers: 0, embed: '체험 모드' }))
+  return onSnapshot(doc(db, 'system', 'brain'), (d) => cb(d.exists() ? d.data() : { chunks: 0, customers: 0 }), () => cb(null))
+}
+export function watchCustomerBrain(leadId, cb) {
+  if (demo) return sub(() => cb(load().customerBrain?.[leadId] || null))
+  return onSnapshot(doc(db, 'customerBrain', leadId), (d) => cb(d.exists() ? d.data() : null), () => cb(null))
+}
+export const brainAsk = (q, leadId) => callAgent('brainAsk', { q, leadId })
+export const brainLearn = (leadId) => callAgent('brainLearn', { leadId })
