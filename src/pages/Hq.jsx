@@ -41,8 +41,10 @@ export default function Hq({ ctx, runs }) {
 
   return (
     <div className="hq">
-      <section className="hq-hero" aria-label="ALFS 알프스">
-        <video src="/media/alfs-logo.mp4" autoPlay muted playsInline preload="auto" />
+      {/* 왼쪽 2/3: 금색 3D 로고 · 오른쪽 1/3: 오륜미네랄 제품 영상 — 서로 분리된 두 화면 (높이는 예전의 절반) */}
+      <section className="hq-hero" aria-label="ALFS 알프스 · 오륜미네랄">
+        <video className="hero-logo" src="/media/alfs-logo.mp4" autoPlay muted playsInline preload="auto" />
+        <video className="hero-product" src="/media/oryun-mineral.mp4" autoPlay muted playsInline preload="auto" aria-label="오륜미네랄" />
       </section>
       <section className="hq-head">
         <div>
