@@ -7,6 +7,10 @@
 //   · 화·목 09:00 마케팅 초안 — 앱에만 만들어 둠 (알림 없음)
 //   · 월요일 07:00 이후 — 지난주 주간 고객 리포트를 구글 시트로 (REPORT_SHEET_URL 이 있을 때)
 //   · 매일 22:00 이후 — 이번 달 재고·매출매입을 구글 시트로 한 번 더 (1일에는 지난달도) (BOOK_SHEET_URL 이 있을 때)
+//   · 매일 22:00 이후 — 고객 리스트(TM명단 · 영업·예비샵 · 파트너샵)를 구글 시트로 (CUSTOMER_SHEET_URL 이 있을 때)
+//   · 개인비서(직원마다): 아침 브리핑 안에 '어제 한 일 · 오늘 일정·할 일·수행할 것·알릴 것' / 대표비서: 대표 브리핑에 팀 보고
+//   · 일요일 아침(브리핑 시각) — 개인비서 주간 브리핑 (사용자 요청으로 따로 보냄)
+//   · 매일 08:00 이후 — 트렌드 데일리 · SNS 계정 지표 (앱에 쌓기만, 알림 없음)
 import { adminReady, db, iso, list, getSettings, agentOn, logRun, membersAll } from './_lib/admin.js'
 import { hasAI } from './_lib/ai.js'
 import { prepFor, weeklyDraft } from './_lib/agents.js'
@@ -14,8 +18,11 @@ import { loadBriefData, sendBriefing } from './_lib/brief.js'
 import { weeklyReport, monthlySettlement } from '../shared/work.js'
 import { OPEN_STAGES } from '../shared/constants.js'
 import { kst, addDays, lastDayOfMonth, weekDays } from '../shared/time.js'
-import { hasSheet, sendWeekToSheet, hasBookSheet, sendBookToSheet } from './_lib/sheet.js'
+import { hasSheet, sendWeekToSheet, hasBookSheet, sendBookToSheet, hasCustomerSheet, sendCustomersToSheet } from './_lib/sheet.js'
 import { syncBrain } from './_lib/brain.js'
+import { runSecretaries, sendWeekly } from './_lib/personal.js'
+import { salesDigest, opsDigest } from '../shared/divisions.js'
+import { runTrends, runSns } from './_lib/trends.js'
 
 const hm = (s) => { const [h, m] = String(s).split(':').map(Number); return h * 60 + (m || 0) }
 
@@ -51,7 +58,20 @@ export async function runCron(now) {
         .filter((l) => OPEN_STAGES.includes(l.stage) && !l.prep?.text).slice(0, 6)
       for (const l of todays) await prepFor(l.id).catch(() => null)
     }
-    const r = await sendAll(await team(), 'morning', now)
+    // 개인비서 보고를 먼저 만들어 각자 브리핑에 붙임 (대표는 대표비서 팀 보고도)
+    let sec = null
+    if (agentOn(settings, 'personal')) {
+      try { sec = await runSecretaries(now, { kind: 'daily', settings, people: await team() }); await logRun('personal', `개인비서 보고 ${sec.reports.length}명`, sec.ceo?.text || '', { engine: hasAI() ? 'Claude + 규칙' : '규칙', day: now.date }) } catch (e) { console.error('personal', e.message) }
+    }
+    // 부서 총괄: 영업부총괄(대표·영업·팀장) · 물류 재고와 정산(대표)
+    const bd = await loadBriefData(now)
+    const names = Object.fromEntries((bd.members || []).map((m) => [m.id, m.name]))
+    const sd = agentOn(settings, 'sales') ? salesDigest(bd.leads, now, (id) => names[id]) : null
+    const od = agentOn(settings, 'stock') ? opsDigest(bd.stock, Number(settings.safetyStock) || 10) : null
+    if (sd) await logRun('sales', '영업부총괄 · 진행 상황과 다음 스텝', sd.text, { engine: '규칙', day: now.date })
+    if (od) await logRun('stock', '물류 · 재고와 정산', od.text, { engine: '규칙', day: now.date })
+    const div = (m) => [...(sd && ['admin', 'sales', 'lead'].includes(m.role) ? [sd] : []), ...(od && m.role === 'admin' ? [od] : [])]
+    const r = await sendAll(await team(), 'morning', now, [], sec, div)
     await logRun('secretary', `아침 브리핑 ${r.sent.length}명 발송`, r.text, { engine: '규칙', day: now.date })
     done.push(`morning:${r.sent.length}`)
   }
@@ -75,6 +95,23 @@ export async function runCron(now) {
     await logRun('secretary', `저녁 브리핑 ${r.sent.length}명 발송`, r.text, { engine: '규칙', day: now.date })
     for (const x of extra) await logRun(x.title.includes('정산') ? 'finance' : 'secretary', x.title, x.text, { engine: '규칙', day: now.date })
     done.push(`evening:${r.sent.length}`)
+  }
+
+  // 2-1) 일요일 아침 — 개인비서 주간 브리핑 (브리핑 시각부터 4시간 안에 한 번)
+  if (now.dow === 0 && now.hm >= am && now.hm < am + 240 && state.weeklySecDate !== now.date && agentOn(settings, 'personal')) {
+    mark.weeklySecDate = now.date
+    await stateRef.set({ weeklySecDate: now.date }, { merge: true })
+    try { const sent = await sendWeekly(now, settings); done.push(`weekly-sec:${sent.length}`) } catch (e) { console.error('weekly-sec', e.message) }
+  }
+
+  // 2-2) 매일 08:00 이후 — 트렌드 데일리 · SNS 계정 지표 (앱에 쌓기만)
+  if (now.hm >= 480 && state.trendDate !== now.date && agentOn(settings, 'trend')) {
+    mark.trendDate = now.date
+    try { const t = await runTrends(now); done.push(`trend:${t.keywords?.length || 0}`) } catch (e) { console.error('trend', e.message) }
+  }
+  if (now.hm >= 480 && state.snsDate !== now.date && agentOn(settings, 'marketing')) {
+    mark.snsDate = now.date
+    try { const r = await runSns(now, settings); if (r) done.push(`sns:${r.accounts?.length || 0}`) } catch (e) { console.error('sns', e.message) }
   }
 
   // 3) 화·목 09:00 마케팅 초안 (앱에만, 알림 없음)
@@ -110,6 +147,12 @@ export async function runCron(now) {
     }
   }
 
+  // 5-1) 매일 밤 — 고객 리스트 3탭을 구글 시트로 (CUSTOMER_SHEET_URL 이 있을 때)
+  if (now.hm >= 1320 && hasCustomerSheet() && state.customerDay !== now.date) {
+    mark.customerDay = now.date
+    try { const r = await sendCustomersToSheet('자동 (매일 밤)'); if (r.ok) done.push(`customers ${r.counts.tm}/${r.counts.sales}/${r.counts.partner}`); else console.error('customers', r.reason) } catch (e) { console.error('customers', e.message) }
+  }
+
   // 6) 알파 Brain — 바뀐 고객 기록·회의록을 지식으로 쌓고 고객별로 다시 학습 (30분마다, 한 번에 15곳)
   if (!state.brainAt || Date.now() - Date.parse(state.brainAt) > 30 * 6e4) {
     mark.brainAt = iso()
@@ -128,13 +171,14 @@ export async function runCron(now) {
 }
 
 /** 팀원 각자에게 (대표는 팀 리포트) — 텔레그램 연결한 사람만 */
-async function sendAll(people, kind, now, extra = []) {
+async function sendAll(people, kind, now, extra = [], sec = null, div = () => []) {
   const data = await loadBriefData(now)
   const sent = [], skipped = []
   for (const m of people) {
     if (!m.tgChatId) { skipped.push(m.name); continue }
     try {
-      const r = await sendBriefing(m, data, kind, m.role === 'admin' ? extra : [], now)
+      const mine = [...(m.role === 'admin' ? extra : []), ...(sec?.byUid?.[m.id] ? [sec.byUid[m.id]] : []), ...(m.role === 'admin' && sec?.ceo ? [sec.ceo] : []), ...div(m)]
+      const r = await sendBriefing(m, data, kind, mine, now)
       if (r?.ok === false) skipped.push(`${m.name}(${r.description || '전송 실패'})`); else sent.push(m.name)
     } catch (e) { skipped.push(`${m.name}(${e.message})`) }
   }

@@ -6,6 +6,9 @@
 import { db, list } from './admin.js'
 import { weeklyCustomerReport, weekRange } from '../../shared/report.js'
 import { bookSheetData } from '../../shared/stock.js'
+import { journalLines, SHEET_HEAD } from '../../shared/journal.js'
+import { customerSheets, SHEETS } from '../../shared/customerSheets.js'
+import { kst } from '../../shared/time.js'
 
 export const hasSheet = () => Boolean(process.env.REPORT_SHEET_URL && process.env.REPORT_SHEET_SECRET)
 
@@ -64,5 +67,60 @@ export async function sendBookToSheet(month, by = '') {
   if (text === 'ok') return { ok: true, month, rows: data.book.length, totals: data.totals }
   if (text === 'no') return { ok: false, reason: 'SECRET 이 서로 달라요. Apps Script 의 SECRET 과 Vercel 의 BOOK_SHEET_SECRET 을 똑같이 맞추고 Redeploy 해 주세요.' }
   if (/<html/i.test(text)) return { ok: false, reason: `웹 앱에 들어가지 못했어요(HTTP ${res.status}). Apps Script 배포의 액세스 권한을 '모든 사용자'로, 주소가 /exec 로 끝나는지 확인해 주세요.` }
+  return { ok: false, reason: `시트가 예상과 다른 답을 했어요: ${text}` }
+}
+
+// ─────────────────────────────────────────────────────────────
+// 업무일지 → 구글 시트 (docs/journal-sheet.gs) — 직원마다 '업무일지_이름' 탭 (각자의 업무 시트)
+//   JOURNAL_SHEET_URL     Apps Script 웹 앱 주소 (/exec)
+//   JOURNAL_SHEET_SECRET  Apps Script 코드의 SECRET 과 같은 값
+// 같은 일지를 다시 보내면 그 일지 줄을 지우고 새로 씁니다 (몇 번 보내도 한 벌만 남음).
+
+export const hasJournalSheet = () => Boolean(process.env.JOURNAL_SHEET_URL && process.env.JOURNAL_SHEET_SECRET)
+
+export async function sendJournalsToSheet(journals, by = '') {
+  if (!hasJournalSheet()) return { ok: false, reason: 'JOURNAL_SHEET_URL · JOURNAL_SHEET_SECRET 환경 변수가 아직 없어요. (docs/journal-sheet.gs 안내 참고)' }
+  if (!journals.length) return { ok: true, rows: 0 }
+  const people = {}
+  for (const j of journals) (people[j.name || j.uid] ||= []).push(...journalLines(j))
+  const body = { secret: process.env.JOURNAL_SHEET_SECRET, by, sentAt: new Date().toISOString(), head: SHEET_HEAD, ids: journals.map((j) => `${j.uid}_${j.date}`), people }
+  let res, text = ''
+  try {
+    res = await fetch(process.env.JOURNAL_SHEET_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body), redirect: 'follow' })
+    text = (await res.text()).slice(0, 120)
+  } catch (e) { return { ok: false, reason: `구글 시트에 연결하지 못했어요. (${String(e?.message || e).slice(0, 80)})` } }
+  if (text === 'ok') return { ok: true, rows: Object.values(people).reduce((n, r) => n + r.length, 0), people: Object.keys(people).length }
+  if (text === 'no') return { ok: false, reason: 'SECRET 이 서로 달라요. Apps Script 의 SECRET 과 Vercel 의 JOURNAL_SHEET_SECRET 을 똑같이 맞추고 Redeploy 해 주세요.' }
+  if (/<html/i.test(text)) return { ok: false, reason: `웹 앱에 들어가지 못했어요(HTTP ${res.status}). 배포 액세스 권한을 '모든 사용자'로, 주소가 /exec 로 끝나는지 확인해 주세요.` }
+  return { ok: false, reason: `시트가 예상과 다른 답을 했어요: ${text}` }
+}
+
+// ─────────────────────────────────────────────────────────────
+// 고객 리스트 → 구글 시트 (docs/customer-sheet.gs) — 탭 3개: TM명단 · 영업_미팅_예비샵 · 파트너샵
+//   CUSTOMER_SHEET_URL     Apps Script 웹 앱 주소 (/exec)
+//   CUSTOMER_SHEET_SECRET  Apps Script 코드의 SECRET 과 같은 값
+// 보낼 때마다 세 탭을 지금 상태로 통째로 다시 씁니다 (시트 = 지금의 고객 리스트).
+export const hasCustomerSheet = () => Boolean(process.env.CUSTOMER_SHEET_URL && process.env.CUSTOMER_SHEET_SECRET)
+
+export async function sendCustomersToSheet(by = '') {
+  if (!hasCustomerSheet()) return { ok: false, reason: 'CUSTOMER_SHEET_URL · CUSTOMER_SHEET_SECRET 환경 변수가 아직 없어요. (docs/customer-sheet.gs 안내 참고)' }
+  const d = db()
+  const [leads, activity, stock, members] = await Promise.all([
+    d.collection('leads').get().then(list),
+    d.collection('activity').get().then(list),
+    d.collection('stock').get().then(list).catch(() => []),
+    d.collection('members').get().then(list),
+  ])
+  const data = customerSheets({ leads, activity, stock, members }, kst().date)
+  const tabs = SHEETS.map((x) => ({ name: x.tab, head: x.head, rows: data[x.k] }))
+  const body = { secret: process.env.CUSTOMER_SHEET_SECRET, by, sentAt: new Date().toISOString(), tabs }
+  let res, text = ''
+  try {
+    res = await fetch(process.env.CUSTOMER_SHEET_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body), redirect: 'follow' })
+    text = (await res.text()).slice(0, 120)
+  } catch (e) { return { ok: false, reason: `구글 시트에 연결하지 못했어요. (${String(e?.message || e).slice(0, 80)})` } }
+  if (text === 'ok') return { ok: true, counts: Object.fromEntries(SHEETS.map((x) => [x.k, data[x.k].length])) }
+  if (text === 'no') return { ok: false, reason: 'SECRET 이 서로 달라요. Apps Script 의 SECRET 과 Vercel 의 CUSTOMER_SHEET_SECRET 을 똑같이 맞추고 Redeploy 해 주세요.' }
+  if (/<html/i.test(text)) return { ok: false, reason: `웹 앱에 들어가지 못했어요(HTTP ${res.status}). 배포 액세스 권한을 '모든 사용자'로, 주소가 /exec 로 끝나는지 확인해 주세요.` }
   return { ok: false, reason: `시트가 예상과 다른 답을 했어요: ${text}` }
 }

@@ -64,9 +64,9 @@ const SHIRT = { admin: '#1E3A8A', tm: '#0F766E', sales: '#B91C1C', lead: '#7C2D1
 const CHAT = ['커피 한잔?', '잘 되가요?', '오 멋진데요!', '그거 봤어요?', '점심 뭐 먹죠?', '파이팅!', '이거 확인 부탁해요']
 
 const TABS_OF = {
-  ceo: [['ceo', '오늘 할 일']], meeting: [['meeting', '팀회의'], ['schedule', '전사 일정']], plan: [['marketing', '유튜브·SNS 스튜디오']],
-  ai: [['agents', 'AI 비서팀'], ['team', '팀·설정']], sales: [['scout', '고객발굴'], ['sales', '업체 미팅'], ['trial', '예비샵'], ['partners', '파트너샵']],
-  logi: [['stock', '미네랄 재고']], admin: [['finance', '정산'], ['report', '리포트']],
+  ceo: [['ceo', '오늘 할 일'], ['journal', '업무일지']], meeting: [['meeting', '팀회의'], ['schedule', '전사 일정']], plan: [['marketing', '마케팅·SNS'], ['trends', '트렌드 데일리'], ['report', '성과 리포트']],
+  ai: [['agents', 'AI 비서팀'], ['partnerhub', '파트너샵 · 알프스 요정'], ['team', '팀·설정']], sales: [['scout', '고객발굴'], ['sales', '업체 미팅'], ['trial', '예비샵'], ['partners', '파트너샵 관리']],
+  logi: [['stock', '미네랄 재고']], admin: [['finance', '매출·정산']],
 }
 
 const hash = (s) => { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) | 0; return Math.abs(h) }

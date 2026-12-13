@@ -2,9 +2,16 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { AuthProvider, useAuth, inAppBrowser, openInExternalBrowser } from './auth.jsx'
 import {
   demo, watchMyMember, watchMembers, requestJoin, claimInvite, watchLeads, watchEvents, watchActivity, watchExpenses, watchContents, watchSettings, watchAgentRuns, setMember,
+  journalApi,
 } from './store.js'
 import { ROLES, OPEN_STAGES, AGENT, salesOf } from '../shared/constants.js'
-import { TABS, DEPT, AGENT_FACE, agentState, deptPeople } from './org.js'
+import Journal, { JournalSheet, journalDue } from './pages/Journal.jsx'
+import Trends from './pages/Trends.jsx'
+import CustomerSheets from './pages/CustomerSheets.jsx'
+import BlogFrame from './BlogFrame.jsx'
+import { SecretaryCard } from './pages/Secretary.jsx'
+import PartnerHub from './pages/PartnerHub.jsx'
+import { TABS, TAB, NAV, groupOf, DEPT, AGENT_FACE, agentState, deptPeople } from './org.js'
 import Hq from './pages/Hq.jsx'
 import InstallCard from './Install.jsx'
 import { buildTasks, isMine } from '../shared/work.js'
@@ -100,6 +107,7 @@ const LOCK_INFO = {
   hq: '가상 사무실 — 부서별 방과 팀원·AI 비서팀이 일하는 모습을 보는 첫 화면',
   ceo: '대표 승인·직원 관리', scout: '전화 발굴 → 미팅 예약', sales: '대면 미팅 → 계약 협의',
   trial: '체험·위탁 예비샵 · 팀장 7일 체크 → 파트너샵·미결', partners: '계약 후 관리·재발주',
+  sheets: '고객 리스트 3시트 — TM 명단 · 영업·예비샵 · 파트너샵', journal: '하루 업무일지 — 체크로 자동 분류 · 모아보기 · 개인 구글 시트', trends: '매일 SNS 트렌드·이슈 키워드·콘텐츠 제안', partnerhub: '파트너샵 시스템(준비 중) · 알프스 요정 안내',
   stock: '미네랄 입고·출고·결제 · 남은 재고', finance: '비용·영수증 · 매출·매입 · 차량운행일지',
   marketing: '콘텐츠·SNS·유튜브 스튜디오', schedule: '팀 일정', report: '주간 고객 리포트',
   meeting: '팀회의 안건·기록 · 읽음 체크 · 수정·피드백',
@@ -169,6 +177,7 @@ function Main({ user, me, onOut }) {
   const t = useRef(0)
   const screen = useRef(null)
   const tabsRef = useRef(null)
+  const lastIn = useRef({}) // 부서별로 마지막에 본 화면
   const say = (m) => { setToast(m); clearTimeout(t.current); t.current = setTimeout(() => setToast(''), 2400) }
   // 대표 계정(config.js)은 언제나 대표 — 역할이 잘못 들어가 있으면 바로 고침
   const owner = ADMIN_EMAILS.includes(String(user.email || '').toLowerCase())
@@ -183,6 +192,18 @@ function Main({ user, me, onOut }) {
   useEffect(() => watchContents(setContents), [])
   useEffect(() => watchAgentRuns(setRuns, 40), [])
   useEffect(() => watchSettings(setSettings), [])
+  // 업무일지: 들어오면 팝업 (오전엔 어제 것이 비었으면 어제, 아니면 오늘) — '나중에 쓰기'는 이 탭을 닫을 때까지
+  const [myJournals, setMyJournals] = useState(null)
+  const [jPop, setJPop] = useState(null)
+  const jAsked = useRef(false)
+  useEffect(() => journalApi.watch(user.id, setMyJournals, 60), [user.id])
+  useEffect(() => {
+    if (!myJournals || leads === null || jAsked.current) return
+    jAsked.current = true
+    const later = (d) => { try { return sessionStorage.getItem(`alfs_journal_later_${d}`) === '1' } catch { return false } }
+    const d = journalDue(myJournals, later)
+    if (d) setJPop(d)
+  }, [myJournals, leads])
   useEffect(() => { const f = () => { setTab(readTab()); setOpenId(null) }; window.addEventListener('hashchange', f); return () => window.removeEventListener('hashchange', f) }, [])
   useEffect(() => { screen.current?.scrollTo(0, 0); tabsRef.current?.querySelector('[aria-current="page"]')?.scrollIntoView({ inline: 'center', block: 'nearest' }) }, [tab])
   const go = (k) => { setOpenId(null); if (window.location.hash !== `#${k}`) window.location.hash = k; setTab(k) }
@@ -212,11 +233,14 @@ function Main({ user, me, onOut }) {
       finance: isAdmin ? expenses.filter((e) => e.status === 'pending').length : 0,
       marketing: isAdmin ? contents.filter((c) => c.status === 'review').length : 0,
       team: members.filter((m) => m.role === 'pending').length,
+      journal: myJournals && !myJournals.some((j) => j.date === today) ? 1 : 0,
     }
-  }, [leads, events, expenses, contents, members, user.id, today, isAdmin])
+  }, [leads, events, expenses, contents, members, user.id, today, isAdmin, myJournals])
 
   const cur = TABS.find((x) => x.k === tab)
   const dept = DEPT[tab]
+  const grp = groupOf(tab)
+  if (grp) lastIn.current[grp.g] = tab
   const page = leads === null ? <p className="muted center pad">불러오는 중…</p>
     : tab === 'hq' ? <Hq ctx={ctx} runs={runs} />
       : tab === 'ceo' ? <CeoRoom ctx={ctx} />
@@ -230,11 +254,15 @@ function Main({ user, me, onOut }) {
                   : tab === 'schedule' ? <Schedule ctx={ctx} />
                     : tab === 'report' ? <Report ctx={ctx} />
                     : tab === 'meeting' ? <Meeting ctx={ctx} />
+                    : tab === 'journal' ? <Journal ctx={ctx} />
+                    : tab === 'trends' ? <Trends ctx={ctx} />
+                    : tab === 'sheets' ? <CustomerSheets ctx={ctx} />
+                    : tab === 'partnerhub' ? <PartnerHub ctx={ctx} />
                     : tab === 'agents' ? <Agents ctx={ctx} />
                       : <Team ctx={ctx} onOut={onOut} />
 
   return (
-    <div className="shell">
+    <div className={`shell ${tab === 'hq' ? '' : 'is-blog'}`}>
       <header className="hdr">
         <div className="hdr-row">
           {tab !== 'hq'
@@ -242,33 +270,60 @@ function Main({ user, me, onOut }) {
             : <span className="hdr-mark" aria-hidden="true">◎</span>}
           <div className="hdr-crumb">
             <button type="button" className="brand" onClick={() => go('hq')}>ALFS<small>워크</small></button>
-            {tab !== 'hq' && <><span className="sep">/</span><b>{dept?.n || cur?.n}</b></>}
+            {grp && <><span className="sep">/</span><span>{grp.n}</span></>}
+            {tab !== 'hq' && <><span className="sep">/</span><b>{grp ? cur?.n : dept?.n || cur?.n}</b></>}
             {open && <><span className="sep">/</span><span className="crumb-lead">{open.name}</span></>}
           </div>
           <div className="me"><span className={`role role-${me.role}`}>{ROLES[me.role]?.short}</span><span className="me-n">{me.name}</span></div>
         </div>
         <nav className="hdr-tabs" ref={tabsRef} aria-label="메뉴">
-          {TABS.map((n) => (
-            <button type="button" key={n.k} aria-current={tab === n.k ? 'page' : undefined} onClick={() => go(n.k)}>
-              {n.n}{badges[n.k] > 0 && <i className="badge">{badges[n.k]}</i>}
-            </button>
-          ))}
+          {NAV.map((n) => {
+            if (!n.g) return (
+              <button type="button" key={n.k} aria-current={tab === n.k ? 'page' : undefined} onClick={() => go(n.k)}>
+                {TAB[n.k].n}{badges[n.k] > 0 && <i className="badge">{badges[n.k]}</i>}
+              </button>
+            )
+            const sum = n.tabs.reduce((a, k) => a + (badges[k] || 0), 0)
+            const on = n.tabs.includes(tab)
+            return (
+              <button type="button" key={n.g} className="nav-grp" aria-current={on ? 'page' : undefined} aria-expanded={on} onClick={() => go(on ? tab : (lastIn.current[n.g] || n.tabs[0]))}>
+                <small className="nav-no">{n.no}</small>{n.n}{n.sub && <small className="nav-sub">({n.sub})</small>}{sum > 0 && <i className="badge">{sum}</i>}
+              </button>
+            )
+          })}
           <a className="hdr-link" href="https://alfs.kr" target="_blank" rel="noopener noreferrer">alfs.kr ↗</a>
         </nav>
+        {grp && (
+          <nav className="hdr-sub" aria-label={`${grp.n} 메뉴`}>
+            {grp.tabs.map((k) => (
+              <button type="button" key={k} aria-current={tab === k ? 'page' : undefined} onClick={() => go(k)}>
+                {TAB[k].n}{badges[k] > 0 && <i className="badge">{badges[k]}</i>}
+              </button>
+            ))}
+          </nav>
+        )}
       </header>
 
       <main className="screen" ref={screen}>
-        <div className={`screen-in ${tab === 'hq' ? 'is-hq' : ''}`}>
+        <div className={`screen-in ${tab === 'hq' ? 'is-hq' : 'is-blog'}`}>
           {demo && tab === 'hq' && <p className="demo">{import.meta.env.VITE_PREVIEW_SEED ? '미리보기 · 고객·비용·일정은 예시 데이터예요. 고치면 이 브라우저에만 저장되고, AI 에이전트·텔레그램은 실제 연결 후 동작해요.' : '체험 모드 · 이 브라우저에만 저장되고 AI 에이전트·텔레그램은 꺼져 있어요.'}</p>}
           {tab === 'hq' && <InstallCard compact dismissible />}
-          {err && <p className="err">{err}</p>}
-          {dept && <DeptBar d={dept} ctx={ctx} runs={runs} />}
-          {page}
+          {tab === 'hq' ? <>
+            {err && <p className="err">{err}</p>}
+            {page}
+          </> : (
+            <BlogFrame ctx={ctx} tab={tab} badges={badges} runs={runs}>
+              {err && <p className="err">{err}</p>}
+              {dept && <DeptBar d={dept} ctx={ctx} runs={runs} />}
+              {page}
+            </BlogFrame>
+          )}
         </div>
       </main>
 
       {open && <LeadDetail lead={open} ctx={ctx} onClose={() => setOpenId(null)} />}
       {adding && <LeadForm ctx={ctx} preset={adding} onClose={() => setAdding(null)} onSaved={(id) => { setAdding(null); setOpenId(id); say('고객을 등록했어요') }} />}
+      {jPop && myJournals && <JournalSheet ctx={ctx} date={jPop} journals={myJournals} onClose={() => setJPop(null)} onLater={() => { try { sessionStorage.setItem(`alfs_journal_later_${jPop}`, '1') } catch { /* 저장 못 해도 닫기만 */ } setJPop(null) }} />}
       {toast && <div className="toast" role="status">{toast}</div>}
     </div>
   )
@@ -302,6 +357,7 @@ function CeoRoom({ ctx }) {
           <button type="button" aria-pressed={v === 'dash'} onClick={() => setV('dash')}>경영 현황</button>
         </div>
       )}
+      {v === 'today' && <SecretaryCard ctx={ctx} />}
       {v === 'dash' && ctx.isAdmin ? <Dashboard ctx={ctx} /> : <Today ctx={ctx} />}
     </>
   )

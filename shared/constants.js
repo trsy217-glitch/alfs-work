@@ -117,15 +117,18 @@ export const CHANNELS = [
 export const CHANNEL = Object.fromEntries(CHANNELS.map((c) => [c.k, c]))
 export const CONTENT_STATUS = { draft: '초안', review: '승인 요청', approved: '승인', published: '발행 완료' }
 
-// 에이전트 7개 (기획서 3장)
+// AI 비서팀 — 키(k)는 예전 그대로, 이름·부서만 새 조직(대표 아래 기획·영업·운영관리)에 맞춤
 export const AGENTS = [
-  { k: 'secretary', n: '비서', dept: '대표실', does: '아침 브리핑, 주간 리포트, 일정 겹침 확인' },
-  { k: 'scout', n: '발굴', dept: '고객발굴팀', does: '통화 메모 → 고객 카드, 미팅 예약 넘김' },
-  { k: 'sales', n: '영업지원', dept: '영업팀', does: '미팅 1시간 전 요약, 미팅 기록 정리, 다음 미팅 준비' },
-  { k: 'shop', n: '샵관리', dept: '파트너샵 관리팀', does: '재발주 시점 알림, 샵 현황 정리' },
-  { k: 'finance', n: '정산', dept: '재무·정산', does: '영수증 읽기, 2만원 이상 승인 요청, 월말 정산서' },
-  { k: 'marketing', n: '마케팅', dept: '마케팅·홍보', does: '블로그·인스타 초안, 금지 표현 검사, 발행 일정' },
-  { k: 'stock', n: '재고', dept: '물류·재고', does: '미네랄 입고·출고 변동을 매일 저녁 담당 팀원 텔레그램으로' },
+  { k: 'secretary', n: '대표비서', dept: '대표실', does: '모든 직원의 개인비서 보고를 모아 대표에게 보고 · 직원끼리 알릴 일을 각자에게 전달 · 주간 리포트' },
+  { k: 'personal', n: '개인비서', dept: '직원별', does: '어제 업무 브리핑 · 오늘 일정 체크(할 일·수행할 것·알릴 사람) · 일요일 아침 주간 브리핑' },
+  { k: 'marketing', n: '기획부 (마케팅·SNS)', dept: '1 기획부', does: '인스타·유튜브 계정별 업로드·댓글·조회수·팔로워 감시와 분석 → 다음 할 일 · 블로그·인스타 초안' },
+  { k: 'trend', n: '트렌드 데일리', dept: '1 기획부', does: '매일 SNS 핫 트렌드 검색·분석 → 이슈 키워드와 콘텐츠 제안을 트렌드 데일리에 쌓음' },
+  { k: 'sales', n: '영업부총괄', dept: '2 영업부', does: '영업 진행 상황 정리와 다음 스텝 · 미팅 준비·기록 정리' },
+  { k: 'scout', n: '발굴', dept: '2 영업부', does: '통화 메모 → 고객 카드, 미팅 예약 넘김' },
+  { k: 'shop', n: '샵관리', dept: '2 영업부', does: '재발주 시점 알림, 샵 현황 정리' },
+  { k: 'stock', n: '물류 (재고)', dept: '3 운영관리', does: '미네랄 입고·출고 변동 정리 · 안전재고 경고 · 매일 저녁 담당에게' },
+  { k: 'finance', n: '물류 (정산)', dept: '3 운영관리', does: '영수증 읽기, 2만원 이상 승인 요청, 매출·매입 정산, 월말 정산서' },
+  { k: 'fairy', n: '알프스 요정', dept: '파트너샵', does: '파트너샵에게 시스템·제품·알프스 워크 사용 안내' },
 ]
 export const AGENT = Object.fromEntries(AGENTS.map((a) => [a.k, a]))
 

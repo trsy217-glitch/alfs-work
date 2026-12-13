@@ -1,13 +1,20 @@
 // POST /api/app — 앱 화면에서 부르는 에이전트 (로그인한 팀원만)
 //   status · receipt · prep · after-meeting · draft · notify · weekSheet · bookSheet
 //   brainAsk · brainLearn · brainSync (알파 Brain) · job · jobKeep · jobNotify (업무 배정)
+//   customerSheet (고객 리스트 3탭 → 구글 시트) · journalSheet (업무일지 → 개인 구글 시트) · fairy (알프스 요정) · secretaryNow · trendNow · snsNow
 import { adminReady, db, verifyUser, getSettings, agentOn, logRun } from './_lib/admin.js'
 import { hasClaude, hasGemini } from './_lib/ai.js'
 import { hasTelegram, send } from './_lib/tg.js'
-import { hasSheet, sendWeekToSheet, hasBookSheet, sendBookToSheet } from './_lib/sheet.js'
+import { hasSheet, sendWeekToSheet, hasBookSheet, sendBookToSheet, hasJournalSheet, sendJournalsToSheet, hasCustomerSheet, sendCustomersToSheet } from './_lib/sheet.js'
+import { list } from './_lib/admin.js'
 import { mondayOf } from '../shared/report.js'
 import { kst } from '../shared/time.js'
 import { askBrain, syncBrain, runJob, keepJob } from './_lib/brain.js'
+import { runSecretaries } from './_lib/personal.js'
+import { runTrends, runSns } from './_lib/trends.js'
+import { ask, hasAI } from './_lib/ai.js'
+import { FAIRY_KNOWLEDGE } from '../shared/fairy.js'
+import { AD_GUIDE } from '../shared/adRules.js'
 import { pushOn } from './_lib/admin.js'
 import { esc, appUrl } from './_lib/tg.js'
 import { readReceipt, prepFor, draftContent, notifyBooking, notifyAck, notifyContent, askApproval } from './_lib/agents.js'
@@ -25,7 +32,7 @@ export default async function handler(req, res) {
     switch (body.action) {
       case 'status': {
         const c = await db().collection('system').doc('cron').get()
-        return res.json({ claude: hasClaude(), gemini: hasGemini(), telegram: hasTelegram(), sheet: hasSheet(), bookSheet: hasBookSheet(), cronAt: c.exists ? c.data().lastRun : null })
+        return res.json({ claude: hasClaude(), gemini: hasGemini(), telegram: hasTelegram(), sheet: hasSheet(), bookSheet: hasBookSheet(), journalSheet: hasJournalSheet(), customerSheet: hasCustomerSheet(), cronAt: c.exists ? c.data().lastRun : null })
       }
       case 'receipt': {
         if (off('finance')) return
@@ -91,6 +98,61 @@ export default async function handler(req, res) {
         const r = await sendBookToSheet(month, who.member.name)
         if (!r.ok && who.member.role !== 'admin') return res.json({ ok: false }) // 팀원 화면엔 설정 안내를 보이지 않음
         return res.json(r)
+      }
+      case 'customerSheet': {
+        // 고객 리스트(TM명단 · 영업·예비샵 · 파트너샵) → 구글 시트. 대표·팀장만 (전체 명단이라)
+        if (!['admin', 'lead'].includes(who.member.role)) return res.status(403).json({ error: '대표·팀장만 보낼 수 있어요.' })
+        return res.json(await sendCustomersToSheet(who.member.name))
+      }
+      case 'journalSheet': {
+        // 업무일지 → 구글 시트 (직원별 탭). 본인 것만, 대표는 모두
+        const d = db()
+        const admin = who.member.role === 'admin'
+        let rows
+        if (Array.isArray(body.ids) && body.ids.length) {
+          rows = (await Promise.all(body.ids.slice(0, 60).map((id) => d.collection('journals').doc(String(id)).get()))).filter((x) => x.exists).map((x) => ({ id: x.id, ...x.data() }))
+        } else {
+          const from = String(body.from || '0000'), to = String(body.to || '9999')
+          const q = admin && !body.uid ? d.collection('journals') : d.collection('journals').where('uid', '==', admin ? String(body.uid) : who.uid)
+          rows = list(await q.get()).filter((j) => j.date >= from && j.date <= to)
+        }
+        if (!admin) rows = rows.filter((j) => j.uid === who.uid)
+        return res.json(await sendJournalsToSheet(rows, who.member.name))
+      }
+      case 'fairy': {
+        // 알프스 요정 — 파트너샵 안내 (시스템·제품·알프스 워크 사용)
+        if (off('fairy')) return
+        const q = String(body.q || '').trim().slice(0, 500)
+        if (!q) return res.status(400).json({ error: '물어볼 내용을 적어 주세요.' })
+        if (!hasAI()) return res.json({ answer: '아직 AI 엔진이 연결되지 않았어요. 담당 매니저나 010-9190-0906 으로 문의해 주세요.', engine: '없음' })
+        const hist = (Array.isArray(body.history) ? body.history : []).slice(-6).map((h) => `${h.me ? '질문' : '요정'}: ${String(h.text || '').slice(0, 400)}`).join('\n')
+        const prompt = `당신은 알프스의 파트너샵 전용 AI 비서 '알프스 요정'입니다. 파트너샵 원장님·직원에게 파트너샵 시스템, 오륜미네랄 제품, 알프스 워크 사용법을 친절하고 짧게(5문장 이내) 안내합니다.
+아래 지식에 있는 내용만 말하고, 없는 내용(공급가·수수료·계약 조건·의학적 효과 등)은 지어내지 말고 '담당 매니저에게 확인해 드릴게요'라고 안내하세요.
+건강 효능·질병 관련 질문에는 일반식품이라 효능을 말할 수 없다고 정중히 답하세요.
+
+[지식]
+${FAIRY_KNOWLEDGE}
+
+${hist ? `[이전 대화]\n${hist}\n` : ''}질문: ${q}
+${AD_GUIDE}`
+        const r = await ask('prep', { text: prompt, maxTokens: 600 })
+        await logRun('fairy', `알프스 요정 · ${q.slice(0, 50)}`, r.text.slice(0, 500), { engine: r.engine, by: who.uid })
+        return res.json({ answer: r.text.replace(/\*\*/g, '').trim(), engine: r.engine })
+      }
+      case 'secretaryNow': {
+        if (who.member.role !== 'admin') return res.status(403).json({ error: '대표만 지금 만들 수 있어요.' })
+        const r = await runSecretaries(kst(), { kind: body.kind === 'weekly' ? 'weekly' : 'daily', settings })
+        return res.json({ ok: true, n: r.reports.length })
+      }
+      case 'trendNow': {
+        if (who.member.role !== 'admin') return res.status(403).json({ error: '대표만 지금 돌릴 수 있어요.' })
+        const r = await runTrends(kst())
+        return res.json({ ok: true, keywords: r.keywords.length, engine: r.engine })
+      }
+      case 'snsNow': {
+        if (who.member.role !== 'admin') return res.status(403).json({ error: '대표만 지금 돌릴 수 있어요.' })
+        const r = await runSns(kst(), settings)
+        return res.json(r ? { ok: true, accounts: r.accounts.length } : { ok: false, reason: '설정에 SNS 계정이 없어요.' })
       }
       case 'brainAsk': {
         const q = String(body.q || '').trim().slice(0, 500)

@@ -16,6 +16,9 @@
 //   agentRuns/{id}          에이전트가 한 일 (서버만 씀)
 //   yt/{id}                 유튜브 스튜디오 보관함 { kind: analysis|plan|channel|omni, title, by, at, data }
 //   settings/main           { approvalLimit, briefingTime, agents:{k:{on}} }
+//   journals/{uid_날짜}      업무일지 (shared/journal.js) — 본인·대표만 읽음
+//   secReports/{uid_날짜_종류} 개인비서·대표비서 보고 (서버가 씀) — 본인·대표만 읽음
+//   trends/{날짜}            트렌드 데일리 (서버가 씀) · sns/{날짜}  인스타·유튜브 계정 지표 (서버가 씀)
 //   jobs/{id}               업무 배정 (shared/jobs.js) — 사무실에서 팀원·AI 비서팀에게 맡김
 //   brain/{id} · customerBrain/{leadId} · system/brain   알파 Brain (서버만 씀, 팀원은 읽기)
 // 체험 모드(Firebase 값이 없을 때): 이 브라우저 localStorage 에만 저장, 빈 상태로 시작
@@ -36,7 +39,7 @@ export const demo = isDemoMode
 // ── 체험 모드 저장소 ──
 const KEY = 'alfs_work_demo_v2'
 const listeners = new Set()
-const seed = () => ({ leads: {}, logs: {}, members: {}, invites: {}, activity: [], events: {}, expenses: {}, drives: {}, stock: {}, ledger: {}, minutes: {}, yt: {}, receipts: {}, contents: {}, agentRuns: [], settings: {}, jobs: {}, customerBrain: {}, brainStats: null })
+const seed = () => ({ leads: {}, logs: {}, members: {}, invites: {}, activity: [], events: {}, expenses: {}, drives: {}, stock: {}, ledger: {}, minutes: {}, yt: {}, receipts: {}, contents: {}, agentRuns: [], settings: {}, jobs: {}, customerBrain: {}, brainStats: null, journals: {}, secReports: {}, trends: {}, sns: {} })
 const load = () => ({ ...seed(), ...(ls.get(KEY) || {}) })
 const save = (s) => { ls.set(KEY, s); listeners.forEach((f) => f()) }
 const sub = (f) => { listeners.add(f); f(); return () => listeners.delete(f) }
@@ -367,7 +370,12 @@ export function watchSettings(cb) {
 }
 export async function saveSettings(patch) {
   if (demo) { const s = load(); applyPatch(s.settings, patch); save(s); return }
-  await setDoc(doc(db, 'settings', 'main'), patch, { merge: true })
+  // 'agents.scout.on' 처럼 점이 든 키는 경로로 — setDoc 은 점을 글자 그대로 쓰므로 updateDoc 사용 (문서가 없으면 만들고 다시)
+  const ref = doc(db, 'settings', 'main')
+  if (Object.keys(patch).some((k) => k.includes('.'))) {
+    try { await updateDoc(ref, patch); return } catch (e) { if (e?.code !== 'not-found') throw e; await setDoc(ref, {}, { merge: true }); await updateDoc(ref, patch); return }
+  }
+  await setDoc(ref, patch, { merge: true })
 }
 
 // ── 서버(에이전트) 호출 ──
@@ -483,3 +491,40 @@ export function watchCustomerBrain(leadId, cb) {
 }
 export const brainAsk = (q, leadId) => callAgent('brainAsk', { q, leadId })
 export const brainLearn = (leadId) => callAgent('brainLearn', { leadId })
+
+// ── 업무일지 ──
+export const journalApi = {
+  /** uid 를 주면 그 사람 것만, null 이면 (대표) 모두 */
+  watch(uid, cb, n = 400) {
+    if (demo) return sub(() => cb(Object.values(load().journals || {}).filter((j) => !uid || j.uid === uid).sort((a, b) => b.date.localeCompare(a.date))))
+    const base = collection(db, 'journals')
+    const q = uid ? query(base, where('uid', '==', uid), limit(n)) : query(base, orderBy('date', 'desc'), limit(n))
+    return snap(q, (rows) => cb(rows.sort((a, b) => b.date.localeCompare(a.date))))
+  },
+  async save(user, row) {
+    const id = `${user.id}_${row.date}`
+    const body = { ...row, uid: user.id, updatedAt: iso() }
+    if (demo) { const s = load(); const prev = (s.journals ||= {})[id]; s.journals[id] = { id, at: prev?.at || iso(), ...body }; save(s); return id }
+    const ref = doc(db, 'journals', id)
+    await setDoc(ref, { ...body, at: body.at || iso() }, { merge: true })
+    return id
+  },
+}
+
+// ── 개인비서·대표비서 보고 ──
+export function watchSecReports(uid, cb, n = 30) {
+  if (demo) return sub(() => cb(Object.values(load().secReports || {}).filter((r) => !uid || r.uid === uid).sort((a, b) => b.at.localeCompare(a.at)).slice(0, n)))
+  const base = collection(db, 'secReports')
+  const q = uid ? query(base, where('uid', '==', uid), limit(n)) : query(base, orderBy('at', 'desc'), limit(n))
+  return snap(q, (rows) => cb(rows.sort((a, b) => String(b.at).localeCompare(String(a.at)))))
+}
+
+// ── 트렌드 데일리 · SNS 지표 ──
+export function watchTrends(cb, n = 60) {
+  if (demo) return sub(() => cb(Object.values(load().trends || {}).sort((a, b) => b.date.localeCompare(a.date))))
+  return snap(query(collection(db, 'trends'), orderBy('date', 'desc'), limit(n)), cb)
+}
+export function watchSns(cb, n = 60) {
+  if (demo) return sub(() => cb(Object.values(load().sns || {}).sort((a, b) => b.date.localeCompare(a.date))))
+  return snap(query(collection(db, 'sns'), orderBy('date', 'desc'), limit(n)), cb)
+}

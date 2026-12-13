@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { act, callAgent, deleteLead, deleteLog, watchLogs, addLogComment, deleteLogComment, watchCustomerBrain, brainAsk, brainLearn } from '../store.js'
+import { act, callAgent, deleteLead, deleteLog, watchLogs, addLogComment, deleteLogComment, watchCustomerBrain, brainAsk, brainLearn, editLead } from '../store.js'
+import { WEB3D, AISEC } from '../../shared/customerSheets.js'
 import {
   AGENT, CALL_RESULTS, CALL_RESULT, CONTRACT, CONTRACT_STATUS, DUTIES, MEETING_NEXT, OWNER_OF_STAGE, OPEN_STAGES, ROLES, DEFAULT_REORDER_DAYS, salesOf,
 } from '../../shared/constants.js'
@@ -117,6 +118,7 @@ export default function LeadDetail({ lead: l, ctx, onClose }) {
 
             <ConsultCard c={l.consult} />
             <BrainCard l={l} ctx={ctx} />
+            <SheetFields l={l} ctx={ctx} />
             {(isOpen || l.stage === 'won') && <MeetingPrep l={l} logs={logs} ctx={ctx} canMake={can.sales || can.tm} />}
 
             <h3 className="d-sec">기록하기</h3>
@@ -465,6 +467,48 @@ function MeetSheet({ l, ctx, onClose, onWon }) {
       <p className="hint">저장하면 고객 카드 맨 위에 '상담 요약'이 남고, 영업지원 에이전트가 다음 미팅에서 할 이야기와 준비할 것을 정리해 둡니다.</p>
       {err && <p className="err">{err}</p>}
     </Sheet>
+  )
+}
+
+/** 고객 시트 항목 — 홈미팅 · 예비샵(들어간 수량·비용) · 파트너샵 관리(web3d · AI 비서). 새 칸만 채움 */
+function SheetFields({ l, ctx }) {
+  const showSales = !['new', 'called'].includes(l.stage) || l.homeMeeting
+  const showTrial = !!l.trial
+  const showPartner = l.stage === 'won'
+  const [f, setF] = useState(() => ({ home: !!l.homeMeeting, qty: l.trial?.qty ?? '', cost: l.trial?.cost ?? '', costMemo: l.trial?.costMemo || '', web3d: l.partner?.web3d || 'none', aiSec: l.partner?.aiSec || 'none', aiUse: l.partner?.aiUse || '', note: l.partner?.note || '' }))
+  const [busy, setBusy] = useState(false)
+  if (!showSales && !showTrial && !showPartner) return null
+  const set = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value }))
+  const num = (v) => (v === '' ? null : Math.max(0, Number(v) || 0))
+  const save = async () => {
+    const patch = {}
+    if (showSales) patch.homeMeeting = f.home
+    if (showTrial) Object.assign(patch, { 'trial.qty': num(f.qty), 'trial.cost': num(f.cost), 'trial.costMemo': f.costMemo.trim().slice(0, 120) })
+    if (showPartner) Object.assign(patch, { 'partner.web3d': f.web3d, 'partner.aiSec': f.aiSec, 'partner.aiUse': f.aiUse.trim().slice(0, 120), 'partner.note': f.note.trim().slice(0, 200), 'partner.checkedAt': new Date().toISOString() })
+    setBusy(true)
+    try { await editLead(l, patch); ctx.say('고객 시트 항목을 저장했어요') } catch { ctx.say('저장하지 못했어요. 다시 눌러 주세요') } finally { setBusy(false) }
+  }
+  return (
+    <section className="card sf-card">
+      <div className="consult-h"><b>📋 고객 시트 항목</b><button type="button" className="link small" onClick={() => ctx.go('sheets')}>고객 시트 보기</button></div>
+      {showSales && <label className="switch"><input type="checkbox" checked={f.home} onChange={set('home')} /><span>홈미팅 했어요</span></label>}
+      {showTrial && (
+        <div className="sf-row">
+          <label className="field"><span>예비샵에 들어간 수량 (병)</span><input className="inp" type="number" min="0" inputMode="numeric" value={f.qty} onChange={set('qty')} placeholder="예: 6" /></label>
+          <label className="field"><span>비용 (원)</span><input className="inp" type="number" min="0" inputMode="numeric" value={f.cost} onChange={set('cost')} placeholder="예: 30000" /></label>
+          <label className="field sf-wide"><span>비용 내역</span><input className="inp" maxLength={120} value={f.costMemo} onChange={set('costMemo')} placeholder="예: 시음 컵 100개 · 택배비" /></label>
+        </div>
+      )}
+      {showPartner && (
+        <div className="sf-row">
+          <label className="field"><span>web3d</span><select className="inp" value={f.web3d} onChange={set('web3d')}>{WEB3D.map((o) => <option key={o.k} value={o.k}>{o.n}</option>)}</select></label>
+          <label className="field"><span>AI 비서 세팅</span><select className="inp" value={f.aiSec} onChange={set('aiSec')}>{AISEC.map((o) => <option key={o.k} value={o.k}>{o.n}</option>)}</select></label>
+          <label className="field sf-wide"><span>AI 비서 사용 관리</span><input className="inp" maxLength={120} value={f.aiUse} onChange={set('aiUse')} placeholder="예: 원장님 하루 3~4회 질문 · 제품 안내 위주" /></label>
+          <label className="field sf-wide"><span>관리 메모</span><input className="inp" maxLength={200} value={f.note} onChange={set('note')} placeholder="예: 1월 POP 교체 예정" /></label>
+        </div>
+      )}
+      <div className="row-end"><button type="button" className="btn-primary sm" disabled={busy} onClick={save}>{busy ? '저장 중…' : '저장'}</button></div>
+    </section>
   )
 }
 

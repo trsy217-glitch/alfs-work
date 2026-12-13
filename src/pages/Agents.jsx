@@ -4,8 +4,9 @@ import { AGENTS, AGENT } from '../../shared/constants.js'
 import { fmtAgo, todayStr } from '../../shared/time.js'
 import { Empty, Group } from '../ui.jsx'
 import { AGENT_FACE, ENGINE, SCHEDULE } from '../org.js'
+import { PersonalSwitches } from './Secretary.jsx'
 
-/* 에이전트 — 7개 에이전트가 오늘 한 일과 만든 결과 */
+/* AI 비서팀 — 대표비서·개인비서 · 기획부·영업부·운영관리 에이전트 · 알프스 요정이 한 일과 결과 */
 export default function Agents({ ctx }) {
   const [runs, setRuns] = useState([])
   const [status, setStatus] = useState(null)
@@ -42,6 +43,7 @@ export default function Agents({ ctx }) {
           )
         })}
       </div>
+      <PersonalSwitches ctx={ctx} />
 
       <Group title={pick === 'all' ? '에이전트가 한 일' : `${AGENT[pick].n} 에이전트가 한 일`} count={shown.length} action={pick !== 'all' && <button type="button" className="link small" onClick={() => setPick('all')}>전체 보기</button>}>
         {shown.length ? (
