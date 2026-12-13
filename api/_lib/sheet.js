@@ -6,8 +6,8 @@
 import { db, list } from './admin.js'
 import { weeklyCustomerReport, weekRange } from '../../shared/report.js'
 import { bookSheetData } from '../../shared/stock.js'
-import { journalLines, SHEET_HEAD } from '../../shared/journal.js'
-import { customerSheets, SHEETS } from '../../shared/customerSheets.js'
+import { journalLines, SHEET_HEAD, JSUM_HEAD, journalSummary } from '../../shared/journal.js'
+import { customerSheets, customerSummary, SHEETS, SUMMARY } from '../../shared/customerSheets.js'
 import { kst } from '../../shared/time.js'
 
 export const hasSheet = () => Boolean(process.env.REPORT_SHEET_URL && process.env.REPORT_SHEET_SECRET)
@@ -80,10 +80,13 @@ export const hasJournalSheet = () => Boolean(process.env.JOURNAL_SHEET_URL && pr
 
 export async function sendJournalsToSheet(journals, by = '') {
   if (!hasJournalSheet()) return { ok: false, reason: 'JOURNAL_SHEET_URL · JOURNAL_SHEET_SECRET 환경 변수가 아직 없어요. (docs/journal-sheet.gs 안내 참고)' }
-  if (!journals.length) return { ok: true, rows: 0 }
   const people = {}
   for (const j of journals) (people[j.name || j.uid] ||= []).push(...journalLines(j))
-  const body = { secret: process.env.JOURNAL_SHEET_SECRET, by, sentAt: new Date().toISOString(), head: SHEET_HEAD, ids: journals.map((j) => `${j.uid}_${j.date}`), people }
+  // 직원 모두의 탭(아직 안 쓴 사람도) + 0. 분류별 요약(전체 일지 기준)
+  const d = db()
+  const [members, all] = await Promise.all([d.collection('members').get().then(list), d.collection('journals').get().then(list)])
+  const names = members.filter((m) => m.role !== 'pending' && m.name).map((m) => m.name)
+  const body = { secret: process.env.JOURNAL_SHEET_SECRET, by, sentAt: new Date().toISOString(), head: SHEET_HEAD, ids: journals.map((j) => `${j.uid}_${j.date}`), people, members: names, summary: { head: JSUM_HEAD, rows: journalSummary(all) } }
   let res, text = ''
   try {
     res = await fetch(process.env.JOURNAL_SHEET_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body), redirect: 'follow' })
@@ -96,7 +99,7 @@ export async function sendJournalsToSheet(journals, by = '') {
 }
 
 // ─────────────────────────────────────────────────────────────
-// 고객 리스트 → 구글 시트 (docs/customer-sheet.gs) — 탭 3개: TM명단 · 영업_미팅_예비샵 · 파트너샵
+// 고객 리스트 → 구글 시트 (docs/customer-sheet.gs) — 탭: 0. 업종별 요약 · 1. TM 명단 · 2. 영업·미팅·예비샵 · 3. 파트너샵
 //   CUSTOMER_SHEET_URL     Apps Script 웹 앱 주소 (/exec)
 //   CUSTOMER_SHEET_SECRET  Apps Script 코드의 SECRET 과 같은 값
 // 보낼 때마다 세 탭을 지금 상태로 통째로 다시 씁니다 (시트 = 지금의 고객 리스트).
@@ -112,7 +115,7 @@ export async function sendCustomersToSheet(by = '') {
     d.collection('members').get().then(list),
   ])
   const data = customerSheets({ leads, activity, stock, members }, kst().date)
-  const tabs = SHEETS.map((x) => ({ name: x.tab, head: x.head, rows: data[x.k] }))
+  const tabs = [{ name: SUMMARY.tab, head: SUMMARY.head, rows: customerSummary(leads) }, ...SHEETS.map((x) => ({ name: x.tab, old: x.old, head: x.head, rows: data[x.k] }))]
   const body = { secret: process.env.CUSTOMER_SHEET_SECRET, by, sentAt: new Date().toISOString(), tabs }
   let res, text = ''
   try {

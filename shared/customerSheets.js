@@ -12,9 +12,9 @@ const N = (list) => Object.fromEntries(list.map((o) => [o.k, o.n]))
 export const WEB3D_N = N(WEB3D), AISEC_N = N(AISEC)
 
 export const SHEETS = [
-  { k: 'tm', n: '① TM 명단', tab: 'TM명단', head: ['등록일', '매장명', '원장·담당자', '연락처', '업종', '지역', '담당 TM', '통화 수', '최근 통화', '최근 콜 결과', '미팅 약속', '부재', '거절', '현재 단계', '메모'] },
-  { k: 'sales', n: '② 영업·예비샵', tab: '영업_미팅_예비샵', head: ['매장명', '업종', '담당 영업', '단계', '미팅 수', '1차 미팅', '2차 미팅', '3차 미팅', '4차 미팅', '5차 미팅', '홈미팅', '예비샵', '들어간 수량(병)', '예비샵 시작', '진행 일차', '비용(원)', '비용 내역', '계약', '계약 금액(원)', '계약일', '파트너샵'] },
-  { k: 'partner', n: '③ 파트너샵', tab: '파트너샵', head: ['매장명', '업종', '연락처', '계약일', '담당 매니저', '출고 누계(병)', '최근 출고', '다음 재발주', 'web3d', 'AI 비서 세팅', 'AI 비서 사용', '마지막 관리', '관리 메모'] },
+  { k: 'tm', n: '① TM 명단', tab: '1. TM 명단', old: 'TM명단', head: ['등록일', '매장명', '원장·담당자', '연락처', '업종', '지역', '담당 TM', '통화 수', '최근 통화', '최근 콜 결과', '미팅 약속', '부재', '거절', '현재 단계', '메모'] },
+  { k: 'sales', n: '② 영업·예비샵', tab: '2. 영업·미팅·예비샵', old: '영업_미팅_예비샵', head: ['매장명', '업종', '담당 영업', '단계', '미팅 수', '1차 미팅', '2차 미팅', '3차 미팅', '4차 미팅', '5차 미팅', '홈미팅', '예비샵', '들어간 수량(병)', '예비샵 시작', '진행 일차', '비용(원)', '비용 내역', '계약', '계약 금액(원)', '계약일', '파트너샵'] },
+  { k: 'partner', n: '③ 파트너샵', tab: '3. 파트너샵', old: '파트너샵', head: ['매장명', '업종', '연락처', '계약일', '담당 매니저', '출고 누계(병)', '최근 출고', '다음 재발주', 'web3d', 'AI 비서 세팅', 'AI 비서 사용', '마지막 관리', '관리 메모'] },
 ]
 
 const d10 = (s) => String(s || '').slice(0, 10)
@@ -67,6 +67,28 @@ export function customerSheets({ leads = [], activity = [], stock = [], members 
   })
 
   return { tm, sales, partner }
+}
+
+// 0. 업종별 요약 — 업종(카테고리)마다 단계별 고객 수
+export const SUMMARY = { tab: '0. 업종별 요약', head: ['업종', '전체', '발굴·통화 (TM)', '미팅 예약', '미팅 진행', '계약 협의', '예비샵', '파트너샵', '미결·보류·무산', '홈미팅', '예비샵 수량(병)', '파트너샵 web3d 운영', 'AI 비서 사용'] }
+export function customerSummary(leads = []) {
+  const by = {}
+  for (const l of leads) {
+    const c = l.category || '미분류'
+    const o = (by[c] ||= { all: 0, tm: 0, booked: 0, met: 0, nego: 0, trial: 0, won: 0, closed: 0, home: 0, qty: 0, web3d: 0, ai: 0 })
+    o.all++
+    if (['new', 'called'].includes(l.stage)) o.tm++
+    else if (['booked', 'met', 'nego', 'trial', 'won'].includes(l.stage)) o[l.stage]++
+    else o.closed++
+    if (l.homeMeeting) o.home++
+    o.qty += Number(l.trial?.qty) || 0
+    if (l.stage === 'won' && l.partner?.web3d === 'live') o.web3d++
+    if (l.stage === 'won' && l.partner?.aiSec === 'using') o.ai++
+  }
+  const keys = Object.keys(by).sort((a, b) => (a === '미분류') - (b === '미분류') || by[b].all - by[a].all || a.localeCompare(b, 'ko'))   // 미분류는 맨 아래
+  const row = (n, o) => [n, o.all, o.tm, o.booked, o.met, o.nego, o.trial, o.won, o.closed, o.home, o.qty, o.web3d, o.ai]
+  const sum = keys.reduce((t, k) => { for (const f in by[k]) t[f] = (t[f] || 0) + by[k][f]; return t }, {})
+  return [...keys.map((k) => row(k, by[k])), ...(keys.length ? [row('합계', sum)] : [])]
 }
 
 const q = (v) => { const s = String(v ?? ''); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s }

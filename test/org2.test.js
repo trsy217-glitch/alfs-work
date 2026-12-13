@@ -109,3 +109,15 @@ test('개인비서 서버: 보고는 secReports 에만 쓰고 기존 자료는 �
   assert.equal(snap(), before)
   delete globalThis.__ALFS_FAKE_DB
 })
+
+test('업무일지 시트: 0. 분류별 요약 (사람 × 월 × 8분류)', async () => {
+  const { journalSummary, JSUM_HEAD } = await import('../shared/journal.js')
+  const rows = journalSummary([
+    { uid: 'u3', name: '이자원', date: '2026-12-12', counts: { sales: 2, logi: 1 }, issue: 'x' },
+    { uid: 'u3', name: '이자원', date: '2026-12-13', items: [{ text: '인스타 촬영', cat: 'plan', done: true }, { text: '안 함', cat: 'etc', done: false }] },
+    { uid: 'u2', name: '황은경', date: '2026-11-30', counts: { sales: 3 } },
+  ])
+  assert.equal(rows[0].length, JSUM_HEAD.length)
+  assert.deepEqual(rows[0], ['이자원', '2026-12', 2, 2, 0, 0, 1, 1, 0, 0, 0, 4, 1])
+  assert.deepEqual(rows[1].slice(0, 4), ['황은경', '2026-11', 1, 3])
+})

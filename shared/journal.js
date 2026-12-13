@@ -84,6 +84,21 @@ export function journalLines(j) {
   return rows
 }
 
+// 0. 분류별 요약 — 사람 × 월마다 8가지 분류 개수 (체크한 항목만)
+export const JSUM_HEAD = ['이름', '월', '일지 쓴 날', ...JCATS.map((c) => `${c.n} (${c.dept})`), '합계', '공유·이슈 건수']
+export function journalSummary(journals = []) {
+  const by = {}
+  for (const j of journals) {
+    const key = `${j.name || j.uid}|${String(j.date).slice(0, 7)}`
+    const o = (by[key] ||= { name: j.name || j.uid, month: String(j.date).slice(0, 7), days: 0, c: {}, issues: 0 })
+    o.days++
+    for (const [k, n] of Object.entries(j.counts || countByCat(j.items))) o.c[k] = (o.c[k] || 0) + n
+    if (j.issue) o.issues++
+  }
+  return Object.values(by).sort((a, b) => b.month.localeCompare(a.month) || a.name.localeCompare(b.name, 'ko'))
+    .map((o) => [o.name, o.month, o.days, ...JCATS.map((c) => o.c[c.k] || 0), Object.values(o.c).reduce((a, b) => a + b, 0), o.issues])
+}
+
 const q = (v) => { const s = String(v ?? ''); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s }
 /** 엑셀·구글 시트에서 한글이 안 깨지게 BOM 포함 CSV */
 export function journalCsv(journals = []) {

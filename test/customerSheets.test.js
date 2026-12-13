@@ -1,7 +1,7 @@
 // 고객 리스트 3시트: TM명단 · 영업·예비샵 · 파트너샵
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { customerSheets, SHEETS, sheetCsv } from '../shared/customerSheets.js'
+import { customerSheets, customerSummary, SHEETS, SUMMARY, sheetCsv } from '../shared/customerSheets.js'
 
 const members = [{ id: 't1', name: '황은경', role: 'tm' }, { id: 's1', name: '이자원', role: 'sales' }, { id: 'm1', name: '김민수', role: 'manager' }]
 const leads = [
@@ -37,4 +37,13 @@ test('고객 시트: TM명단 → 영업·예비샵 → 파트너샵', () => {
   assert.deepEqual(s.partner[0].slice(3, 11), ['2026-12-05', '김민수', 14, '2026-12-12', '2027-02-03', '운영 중', '사용 중', '하루 3회'])
   for (const sh of SHEETS) for (const r of s[sh.k]) assert.equal(r.length, sh.head.length, `${sh.k} 열 개수`)
   assert.ok(sheetCsv(SHEETS[0].head, s.tm).startsWith('﻿등록일,매장명'))
+})
+
+test('0. 업종별 요약: 업종(카테고리)마다 단계별 수 + 합계, 탭 이름에 번호', () => {
+  const sum = customerSummary(leads)
+  assert.deepEqual(sum.map((r) => r[0]), ['뷰티·피부샵', '카페', '필라테스·요가', '미분류', '합계'])
+  const p = sum.find((r) => r[0] === '필라테스·요가'); assert.deepEqual(p.slice(1, 11), [1, 0, 0, 0, 0, 1, 0, 0, 1, 6])
+  assert.deepEqual(sum[sum.length - 1].slice(1, 9), [4, 1, 0, 0, 0, 1, 1, 1])
+  for (const r of sum) assert.equal(r.length, SUMMARY.head.length)
+  assert.deepEqual([SUMMARY.tab, ...SHEETS.map((x) => x.tab)], ['0. 업종별 요약', '1. TM 명단', '2. 영업·미팅·예비샵', '3. 파트너샵'])
 })
