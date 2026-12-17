@@ -6,27 +6,30 @@ import { SIDE, TAB, DEPT, AGENT_FACE, agentState } from './org.js'
 export default function BlogFrame({ ctx, tab, badges, runs, children }) {
   return (
     <div className="blog">
-      <aside className="blog-l" aria-label="부서·팀 메뉴">
-        {SIDE.map((sec) => (
-          <nav key={sec.h} className="bl-sec">
-            <b className="bl-h">{sec.h}</b>
-            {(sec.items || []).map((k) => <Item key={k} k={k} tab={tab} go={ctx.go} badge={badges[k]} />)}
-            {(sec.teams || []).map((t) => {
-              const ppl = t.roles ? ctx.people.filter((m) => t.roles.includes(m.role)) : []
-              return (
-                <div key={t.t} className="bl-team">
-                  <span className="bl-t">{t.t}{ppl.length > 0 && <small>{ppl.map((m) => m.name.slice(-2)).join(' · ')}</small>}</span>
-                  {t.items.map((k) => <Item key={k} k={k} tab={tab} go={ctx.go} badge={badges[k]} />)}
-                </div>
-              )
-            })}
-          </nav>
-        ))}
-      </aside>
+      <aside className="blog-l" aria-label="부서·팀 메뉴"><SideMenu ctx={ctx} tab={tab} badges={badges} /></aside>
       <div className="blog-c">{children}</div>
       <AgentRail ctx={ctx} tab={tab} runs={runs} />
     </div>
   )
+}
+
+/** 부서·팀 메뉴 — 큰 화면 왼쪽 + 모바일 '전체 메뉴'에서 같이 씀 */
+export function SideMenu({ ctx, tab, badges, go = ctx.go }) {
+  return SIDE.map((sec) => (
+    <nav key={sec.h} className="bl-sec">
+      <b className="bl-h">{sec.h}</b>
+      {(sec.items || []).map((k) => <Item key={k} k={k} tab={tab} go={go} badge={badges[k]} />)}
+      {(sec.teams || []).map((t) => {
+        const ppl = t.roles ? ctx.people.filter((m) => t.roles.includes(m.role)) : []
+        return (
+          <div key={t.t} className="bl-team">
+            <span className="bl-t">{t.t}{ppl.length > 0 && <small>{ppl.map((m) => m.name.slice(-2)).join(' · ')}</small>}</span>
+            {t.items.map((k) => <Item key={k} k={k} tab={tab} go={go} badge={badges[k]} />)}
+          </div>
+        )
+      })}
+    </nav>
+  ))
 }
 
 function Item({ k, tab, go, badge }) {

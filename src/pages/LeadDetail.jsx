@@ -328,7 +328,7 @@ function CallSheet({ l, ctx, onClose }) {
   )
 }
 
-function BookSheet({ l, ctx, onClose }) {
+export function BookSheet({ l, ctx, onClose }) {
   const [at, setAt] = useState(l.appt?.at || '')
   const [place, setPlace] = useState(l.appt?.place || '매장 방문')
   const [sales, setSales] = useState(l.salesId || (ctx.me.role === 'sales' ? ctx.user.id : ''))

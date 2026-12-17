@@ -6,7 +6,7 @@
 import { db, list } from './admin.js'
 import { weeklyCustomerReport, weekRange } from '../../shared/report.js'
 import { bookSheetData } from '../../shared/stock.js'
-import { journalLines, SHEET_HEAD, JSUM_HEAD, journalSummary } from '../../shared/journal.js'
+import { journalLines, SHEET_HEAD, JSUM_HEAD, journalSummary, journalByCustomer, JCAT } from '../../shared/journal.js'
 import { customerSheets, customerSummary, SHEETS, SUMMARY } from '../../shared/customerSheets.js'
 import { kst } from '../../shared/time.js'
 
@@ -86,7 +86,7 @@ export async function sendJournalsToSheet(journals, by = '') {
   const d = db()
   const [members, all] = await Promise.all([d.collection('members').get().then(list), d.collection('journals').get().then(list)])
   const names = members.filter((m) => m.role !== 'pending' && m.name).map((m) => m.name)
-  const body = { secret: process.env.JOURNAL_SHEET_SECRET, by, sentAt: new Date().toISOString(), head: SHEET_HEAD, ids: journals.map((j) => `${j.uid}_${j.date}`), people, members: names, summary: { head: JSUM_HEAD, rows: journalSummary(all) } }
+  const body = { secret: process.env.JOURNAL_SHEET_SECRET, by, sentAt: new Date().toISOString(), head: SHEET_HEAD, ids: journals.map((j) => `${j.uid}_${j.date}`), people, members: names, summary: { head: JSUM_HEAD, rows: journalSummary(all) }, byLead: { head: ['고객', '날짜', '이름', '분류', '한 일'], rows: journalByCustomer(all).flatMap((g) => g.items.map((i) => [g.leadName, i.date, i.name, JCAT[i.cat]?.n || '', i.text])) } }
   let res, text = ''
   try {
     res = await fetch(process.env.JOURNAL_SHEET_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body), redirect: 'follow' })

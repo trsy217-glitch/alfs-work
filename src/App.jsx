@@ -9,6 +9,7 @@ import Journal, { JournalSheet, journalDue } from './pages/Journal.jsx'
 import Trends from './pages/Trends.jsx'
 import CustomerSheets from './pages/CustomerSheets.jsx'
 import BlogFrame from './BlogFrame.jsx'
+import MobileBar from './MobileBar.jsx'
 import { SecretaryCard } from './pages/Secretary.jsx'
 import PartnerHub from './pages/PartnerHub.jsx'
 import { TABS, TAB, NAV, groupOf, DEPT, AGENT_FACE, agentState, deptPeople } from './org.js'
@@ -31,6 +32,7 @@ import Report from './pages/Report.jsx'
 import Stock from './pages/Stock.jsx'
 import Trial from './pages/Trial.jsx'
 import Meeting from './pages/Meeting.jsx'
+import Overview from './pages/Overview.jsx'
 import './styles.css'
 
 export default function App() {
@@ -105,7 +107,7 @@ function Join({ user, onOut }) {
 /* ─────────────── 권한 대기: 메뉴만 보기 ─────────────── */
 const LOCK_INFO = {
   hq: '가상 사무실 — 부서별 방과 팀원·AI 비서팀이 일하는 모습을 보는 첫 화면',
-  ceo: '대표 승인·직원 관리', scout: '전화 발굴 → 미팅 예약', sales: '대면 미팅 → 계약 협의',
+  dash: '한눈에 보기 — 고객 흐름 · 팀 오늘 · 재고·돈 · 트렌드', ceo: '대표 승인·직원 관리', scout: '전화 발굴 → 미팅 예약', sales: '대면 미팅 → 계약 협의',
   trial: '체험·위탁 예비샵 · 팀장 7일 체크 → 파트너샵·미결', partners: '계약 후 관리·재발주',
   sheets: '고객 리스트 3시트 — TM 명단 · 영업·예비샵 · 파트너샵', journal: '하루 업무일지 — 체크로 자동 분류 · 모아보기 · 개인 구글 시트', trends: '매일 SNS 트렌드·이슈 키워드·콘텐츠 제안', partnerhub: '파트너샵 시스템(준비 중) · 알프스 요정 안내',
   stock: '미네랄 입고·출고·결제 · 남은 재고', finance: '비용·영수증 · 매출·매입 · 차량운행일지',
@@ -243,6 +245,7 @@ function Main({ user, me, onOut }) {
   if (grp) lastIn.current[grp.g] = tab
   const page = leads === null ? <p className="muted center pad">불러오는 중…</p>
     : tab === 'hq' ? <Hq ctx={ctx} runs={runs} />
+      : tab === 'dash' ? <Overview ctx={ctx} />
       : tab === 'ceo' ? <CeoRoom ctx={ctx} />
         : tab === 'scout' ? <Leads ctx={ctx} preset="scout" key="scout" />
           : tab === 'sales' ? <Leads ctx={ctx} preset="sales" key="sales" />
@@ -325,6 +328,7 @@ function Main({ user, me, onOut }) {
       {adding && <LeadForm ctx={ctx} preset={adding} onClose={() => setAdding(null)} onSaved={(id) => { setAdding(null); setOpenId(id); say('고객을 등록했어요') }} />}
       {jPop && myJournals && <JournalSheet ctx={ctx} date={jPop} journals={myJournals} onClose={() => setJPop(null)} onLater={() => { try { sessionStorage.setItem(`alfs_journal_later_${jPop}`, '1') } catch { /* 저장 못 해도 닫기만 */ } setJPop(null) }} />}
       {toast && <div className="toast" role="status">{toast}</div>}
+      {!open && <MobileBar ctx={ctx} tab={tab} badges={badges} />}
     </div>
   )
 }
@@ -357,6 +361,7 @@ function CeoRoom({ ctx }) {
           <button type="button" aria-pressed={v === 'dash'} onClick={() => setV('dash')}>경영 현황</button>
         </div>
       )}
+      <div className="add-row"><button type="button" className="btn-ghost sm" onClick={() => ctx.addLead({ start: 'met' })}>+ 고객 추가 (이미 만난 고객)</button><button type="button" className="btn-ghost sm" onClick={() => ctx.addLead({ start: 'new' })}>+ 발굴 명단에 추가</button></div>
       {v === 'today' && <SecretaryCard ctx={ctx} />}
       {v === 'dash' && ctx.isAdmin ? <Dashboard ctx={ctx} /> : <Today ctx={ctx} />}
     </>

@@ -148,6 +148,31 @@ export async function createLead(user, data) {
   return id
 }
 
+/** 명단 한꺼번에 등록 (엑셀 올리기) — 한 번에 150곳씩 묶어 씀. 돌려주는 값: 등록한 수 */
+export async function createLeads(user, rows) {
+  const make = (data) => {
+    const lead = {
+      ...data, stage: 'new', tmId: data.tmId ?? user.id, salesId: null, managerId: null, createdBy: user.id,
+      meetings: 0, calls: 0, manages: 0, nextCall: null, nextManage: null, appt: null, apptAck: false, contract: null, checks: {},
+      createdAt: iso(), updatedAt: iso(), lastText: '명단 올리기', lastBy: user.id,
+    }
+    delete lead.memo
+    return { lead, log: { type: 'create', by: user.id, at: iso(), text: data.memo || '' } }
+  }
+  if (demo) { const s = load(); for (const r of rows) { const id = newId(); const { lead, log } = make(r); s.leads[id] = { id, ...lead }; s.logs[id] = [{ id: newId(), ...log }]; s.activity.push({ id: newId(), ...actRow({ id, ...lead }, log) }) } save(s); return rows.length }
+  for (let i = 0; i < rows.length; i += 150) {
+    const b = writeBatch(db)
+    for (const r of rows.slice(i, i + 150)) {
+      const id = newId(); const { lead, log } = make(r)
+      b.set(doc(db, 'leads', id), lead)
+      b.set(doc(collection(db, 'leads', id, 'logs')), log)
+      b.set(doc(collection(db, 'activity')), actRow({ id, ...lead }, log))
+    }
+    await b.commit()
+  }
+  return rows.length
+}
+
 /** 기록 한 건을 남기면서 고객 카드도 함께 바꿈. counters: { calls: 1 } */
 export async function act(user, lead, log, patch = {}, counters = {}) {
   const entry = JSON.parse(JSON.stringify({ ...log, by: user.id, at: iso() }))

@@ -12,6 +12,7 @@ export function buildTasks(leads = [], events = []) {
       out.push({ id: `${l.id}:${key}`, key, type, at, day: at.slice(0, 10), lead: l, ownerId: l[TASK[type].duty] || null, done: l.checks?.[key] || null, title: l.name, ...extra })
     }
     if (OPEN_STAGES.includes(l.stage) && l.nextCall) add('call', l.nextCall)
+    if (l.stage === 'hold' && l.holdUntil) add('call', l.holdUntil)   // 보류 → 다시 연락할 때
     if (OPEN_STAGES.includes(l.stage) && l.appt?.at) add('meet', l.appt.at, { place: l.appt.place, coIds: salesOf(l) })
     if (l.nextManage) add('manage', l.nextManage)
     if (l.stage === 'won' && l.partner?.nextReorder) add('reorder', `${l.partner.nextReorder}T10:00`)

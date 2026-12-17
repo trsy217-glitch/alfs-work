@@ -28,9 +28,10 @@ export const SCHEDULE = {
   personal: '매일 아침 어제 정리·오늘 할 일 · 일요일 아침 주간 브리핑', trend: '매일 아침 트렌드 데일리', fairy: '물어볼 때 (파트너샵 화면)',
 }
 
-// 메뉴 화면 목록 — 주소(#키)는 예전 그대로, 새 화면만 추가 (journal · trends · partnerhub)
+// 메뉴 화면 목록 — 주소(#키)는 예전 그대로, 새 화면만 추가 (journal · trends · partnerhub · dash)
 export const TABS = [
   { k: 'hq', n: '사무실' },
+  { k: 'dash', n: '한눈에 보기' },
   { k: 'ceo', n: '대표실' },
   { k: 'journal', n: '업무일지' },
   { k: 'marketing', n: '마케팅·SNS' },
@@ -54,6 +55,7 @@ export const TAB = Object.fromEntries(TABS.map((t) => [t.k, t]))
 // 상단 메뉴: 대표 아래 3개 부서 (1 기획부 · 2 영업부 · 3 운영관리) + 전사 화면
 export const NAV = [
   { k: 'hq' },
+  { k: 'dash' },
   { k: 'ceo' },
   { k: 'journal' },
   { g: 'plan', n: '기획부', no: 1, tabs: ['marketing', 'trends', 'report'] },
@@ -67,7 +69,7 @@ export const NAV = [
 ]
 // 안쪽 화면 왼쪽 메뉴 — 대표 아래 부서 → 팀 (블로그형 화면)
 export const SIDE = [
-  { h: '대표', items: ['hq', 'ceo', 'journal'] },
+  { h: '대표', items: ['hq', 'dash', 'ceo', 'journal'] },
   { h: '① 기획부', g: 'plan', teams: [{ t: '마케팅·SNS팀', items: ['marketing', 'trends', 'report'] }] },
   { h: '② 영업부', g: 'salesdiv', teams: [{ t: '고객 리스트', items: ['sheets'] }, { t: '고객발굴팀 (TM)', items: ['scout'], roles: ['tm'] }, { t: '영업팀', items: ['sales', 'trial'], roles: ['sales', 'lead'] }, { t: '파트너샵 관리팀', items: ['partners'], roles: ['manager'] }] },
   { h: '③ 운영관리 (물류부)', g: 'ops', teams: [{ t: '물류팀', items: ['stock'] }, { t: '재무·정산', items: ['finance'] }] },

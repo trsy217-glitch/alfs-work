@@ -1,7 +1,8 @@
 import { addDays } from './time.js'
 
 // 업무일지 — 앱·서버·브리핑이 함께 씀
-//   journals/{uid_날짜} { uid, name, date, items:[{ text, cat, done, auto }], counts:{cat:n}, issue, tomorrow, at, updatedAt }
+//   journals/{uid_날짜} { uid, name, date, items:[{ text, cat, done, auto, leadId, leadName, sent }], counts:{cat:n}, issue, tomorrow, at, updatedAt }
+// · 항목마다 고객을 연결할 수 있음 → 고객별로 모아 보고, 직접 쓴 항목은 그 고객 카드(영업부)에 기록으로 보냄(sent)
 // · 체크한 항목은 분류(cat)별로 자동 정리되어 저장되고 (counts)
 // · 모아보기에서 CSV 로 내려받거나, 구글 시트의 '업무일지_이름' 탭(개인 업무 시트)으로 보냅니다.
 
@@ -40,11 +41,11 @@ const TYPE_N = { create: '발굴 등록', call: '통화', book: '미팅 예약',
 export function autoItems(uid, date, { activity = [], events = [], jobs = [], stockMoves = [] } = {}) {
   const items = []
   const seen = new Set()
-  const add = (text, cat) => { const t = String(text).trim().slice(0, 200); if (!t || seen.has(t)) return; seen.add(t); items.push({ text: t, cat: cat || classify(t), done: true, auto: true }) }
+  const add = (text, cat, lead) => { const t = String(text).trim().slice(0, 200); if (!t || seen.has(t)) return; seen.add(t); items.push({ text: t, cat: cat || classify(t), done: true, auto: true, ...(lead?.leadId ? { leadId: lead.leadId, leadName: lead.leadName || '' } : {}) }) }
   for (const a of activity) {
     if (a.by !== uid || String(a.at).slice(0, 10) !== date) continue
     const body = `${a.leadName || ''} ${TYPE_N[a.type] || '기록'}${a.text ? ` — ${String(a.text).slice(0, 80)}` : ''}`
-    add(body, TYPE_CAT[a.type] || classify(body))
+    add(body, TYPE_CAT[a.type] || classify(body), a)
   }
   for (const e of events) {
     if (String(e.at || '').slice(0, 10) !== date) continue
@@ -57,7 +58,7 @@ export function autoItems(uid, date, { activity = [], events = [], jobs = [], st
   }
   for (const m of stockMoves) {
     if (m.by !== uid || String(m.date || m.at || '').slice(0, 10) !== date) continue
-    add(`${m.kind === 'in' ? '입고' : '출고'} ${m.item || '미네랄'} ${m.qty || ''}${m.party ? ` · ${m.party}` : ''}`, 'logi')
+    add(`${m.kind === 'in' ? '입고' : '출고'} ${m.item || '미네랄'} ${m.qty || ''}${m.party ? ` · ${m.party}` : ''}`, 'logi', m.leadId ? { leadId: m.leadId, leadName: m.party } : null)
   }
   return items
 }
@@ -71,16 +72,16 @@ export function countByCat(items = []) {
 
 /** 저장할 모양으로 정리 */
 export function journalRow({ uid, name, date, items = [], issue = '', tomorrow = '' }) {
-  const clean = items.filter((i) => String(i.text || '').trim()).slice(0, 60).map((i) => ({ text: String(i.text).trim().slice(0, 200), cat: JCAT[i.cat] ? i.cat : classify(i.text), done: !!i.done, auto: !!i.auto }))
+  const clean = items.filter((i) => String(i.text || '').trim()).slice(0, 60).map((i) => ({ text: String(i.text).trim().slice(0, 200), cat: JCAT[i.cat] ? i.cat : classify(i.text), done: !!i.done, auto: !!i.auto, ...(i.leadId ? { leadId: String(i.leadId), leadName: String(i.leadName || '').slice(0, 40), sent: !!i.sent } : {}) }))
   return { uid, name: name || '', date, items: clean, counts: countByCat(clean), issue: String(issue).trim().slice(0, 1000), tomorrow: String(tomorrow).trim().slice(0, 1000) }
 }
 
 /** 시트·CSV 한 줄씩: 항목마다 한 줄 */
-export const SHEET_HEAD = ['날짜', '이름', '부서', '분류', '한 일', '완료', '자동', '공유·이슈', '내일 할 일', '일지 ID']
+export const SHEET_HEAD = ['날짜', '이름', '부서', '분류', '고객', '한 일', '완료', '자동', '공유·이슈', '내일 할 일', '일지 ID']
 export function journalLines(j) {
-  const base = (it) => [j.date, j.name || '', JCAT[it.cat]?.dept || '', JCAT[it.cat]?.n || '기타', it.text, it.done ? 'O' : '', it.auto ? '자동' : '', '', '', `${j.uid}_${j.date}`]
+  const base = (it) => [j.date, j.name || '', JCAT[it.cat]?.dept || '', JCAT[it.cat]?.n || '기타', it.leadName || '', it.text, it.done ? 'O' : '', it.auto ? '자동' : '', '', '', `${j.uid}_${j.date}`]
   const rows = (j.items || []).map(base)
-  if (j.issue || j.tomorrow || !rows.length) rows.push([j.date, j.name || '', '', '메모', '', '', '', j.issue || '', j.tomorrow || '', `${j.uid}_${j.date}`])
+  if (j.issue || j.tomorrow || !rows.length) rows.push([j.date, j.name || '', '', '메모', '', '', '', '', j.issue || '', j.tomorrow || '', `${j.uid}_${j.date}`])
   return rows
 }
 
@@ -104,6 +105,17 @@ const q = (v) => { const s = String(v ?? ''); return /[",\n]/.test(s) ? `"${s.re
 export function journalCsv(journals = []) {
   const lines = [SHEET_HEAD, ...journals.slice().sort((a, b) => (a.date === b.date ? String(a.name).localeCompare(String(b.name), 'ko') : a.date.localeCompare(b.date))).flatMap(journalLines)]
   return '﻿' + lines.map((r) => r.map(q).join(',')).join('\r\n')
+}
+
+/** 고객별로 모아 보기 — 고객이 연결된 체크 항목만, 최근 순 */
+export function journalByCustomer(journals = []) {
+  const m = {}
+  for (const j of journals) for (const it of j.items || []) {
+    if (!it.done || !it.leadId) continue
+    const g = (m[it.leadId] ||= { leadId: it.leadId, leadName: it.leadName || '', items: [] })
+    g.items.push({ date: j.date, name: j.name || '', text: it.text, cat: it.cat, auto: !!it.auto })
+  }
+  return Object.values(m).map((g) => ({ ...g, items: g.items.sort((a, b) => b.date.localeCompare(a.date)) })).sort((a, b) => b.items[0].date.localeCompare(a.items[0].date) || a.leadName.localeCompare(b.leadName, 'ko'))
 }
 
 /** 팝업에 띄울 날짜: 오전에 어제 일지가 비어 있으면 어제, 아니면 오늘 */
