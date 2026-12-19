@@ -8,11 +8,11 @@ import { ROLES, OPEN_STAGES, AGENT, salesOf } from '../shared/constants.js'
 import Journal, { JournalSheet, journalDue } from './pages/Journal.jsx'
 import Trends from './pages/Trends.jsx'
 import CustomerSheets from './pages/CustomerSheets.jsx'
-import BlogFrame from './BlogFrame.jsx'
+import BlogFrame, { SideMenu } from './BlogFrame.jsx'
 import MobileBar from './MobileBar.jsx'
 import { SecretaryCard } from './pages/Secretary.jsx'
 import PartnerHub from './pages/PartnerHub.jsx'
-import { TABS, TAB, NAV, groupOf, DEPT, AGENT_FACE, agentState, deptPeople } from './org.js'
+import { TABS, TAB, NAV, groupOf, DEPT, AGENT_FACE, agentState, deptPeople, mainNav } from './org.js'
 import Hq from './pages/Hq.jsx'
 import InstallCard from './Install.jsx'
 import { buildTasks, isMine } from '../shared/work.js'
@@ -107,6 +107,7 @@ function Join({ user, onOut }) {
 
 /* ─────────────── 권한 대기: 메뉴만 보기 ─────────────── */
 const LOCK_INFO = {
+  today: '오늘 할 일 — 오늘 내 미팅·재통화·내 고객',
   hq: '가상 사무실 — 부서별 방과 팀원·AI 비서팀이 일하는 모습을 보는 첫 화면',
   dash: '대시보드 — 기간별 고객 흐름 · 팀 · 매출·매입·비용·결제 · 재고 · 트렌드', ceo: '대표 승인·직원 관리', scout: '전화 발굴 → 미팅 예약', sales: '대면 미팅 → 계약 협의',
   trial: '체험·위탁 예비샵 · 팀장 7일 체크 → 파트너샵·미결', partners: '계약 후 관리·재발주',
@@ -161,7 +162,8 @@ function Locked({ me, onOut }) {
 }
 
 /* ─────────────── 본 화면 ─────────────── */
-const readTab = () => { const h = window.location.hash.slice(1); return TABS.some((n) => n.k === h) ? h : 'hq' }
+// 첫 화면은 '오늘 할 일' — 3D 사무실(hq)은 '더보기'에서
+const readTab = () => { const h = window.location.hash.slice(1); return TABS.some((n) => n.k === h) ? h : 'today' }
 
 function Main({ user, me, onOut }) {
   const [tab, setTab] = useState(readTab)
@@ -175,6 +177,7 @@ function Main({ user, me, onOut }) {
   const [settings, setSettings] = useState(null)
   const [openId, setOpenId] = useState(null)
   const [adding, setAdding] = useState(null)
+  const [moreOpen, setMoreOpen] = useState(false)   // '더보기' 전체 메뉴 펼침
   const [toast, setToast] = useState('')
   const [err, setErr] = useState('')
   const t = useRef(0)
@@ -207,9 +210,10 @@ function Main({ user, me, onOut }) {
     const d = journalDue(myJournals, later)
     if (d) setJPop(d)
   }, [myJournals, leads])
-  useEffect(() => { const f = () => { setTab(readTab()); setOpenId(null) }; window.addEventListener('hashchange', f); return () => window.removeEventListener('hashchange', f) }, [])
+  useEffect(() => { const f = () => { setTab(readTab()); setOpenId(null); setMoreOpen(false) }; window.addEventListener('hashchange', f); return () => window.removeEventListener('hashchange', f) }, [])
   useEffect(() => { screen.current?.scrollTo(0, 0); tabsRef.current?.querySelector('[aria-current="page"]')?.scrollIntoView({ inline: 'center', block: 'nearest' }) }, [tab])
-  const go = (k) => { setOpenId(null); if (window.location.hash !== `#${k}`) window.location.hash = k; setTab(k) }
+  const go = (k) => { setOpenId(null); setMoreOpen(false); if (window.location.hash !== `#${k}`) window.location.hash = k; setTab(k) }
+  useEffect(() => { const k = (e) => e.key === 'Escape' && setMoreOpen(false); window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k) }, [])
 
   const ctx = useMemo(() => {
     const map = Object.fromEntries(members.map((m) => [m.id, m]))
@@ -233,6 +237,7 @@ function Main({ user, me, onOut }) {
     const ack = (leads || []).filter((l) => OPEN_STAGES.includes(l.stage) && l.appt && !l.apptAck && salesOf(l).includes(user.id)).length
     const ho = pendingFor(handoffs(leads || [], members, today), user.id)   // 영업부 전달 — 내가 아직 확인 안 한 것
     return {
+      today: mine + ack,
       ceo: mine + ack + (isAdmin ? expenses.filter((e) => e.status === 'pending').length : 0),
       finance: isAdmin ? expenses.filter((e) => e.status === 'pending').length : 0,
       marketing: isAdmin ? contents.filter((c) => c.status === 'review').length : 0,
@@ -247,6 +252,7 @@ function Main({ user, me, onOut }) {
   const grp = groupOf(tab)
   if (grp) lastIn.current[grp.g] = tab
   const page = leads === null ? <p className="muted center pad">불러오는 중…</p>
+    : tab === 'today' ? <Today ctx={ctx} />
     : tab === 'hq' ? <Hq ctx={ctx} runs={runs} />
       : tab === 'dash' ? <Overview ctx={ctx} />
       : tab === 'ceo' ? <CeoRoom ctx={ctx} />
@@ -272,33 +278,37 @@ function Main({ user, me, onOut }) {
       <header className="hdr">
         <div className="hdr-row">
           {tab !== 'hq'
-            ? <button type="button" className="hdr-back" onClick={() => (openId ? setOpenId(null) : go('hq'))} aria-label={openId ? '목록으로' : '사무실로'}>‹</button>
+            ? <button type="button" className="hdr-back" onClick={() => (openId ? setOpenId(null) : go('today'))} aria-label={openId ? '목록으로' : '오늘 할 일로'}>‹</button>
             : <span className="hdr-mark" aria-hidden="true">◎</span>}
           <div className="hdr-crumb">
-            <button type="button" className="brand" onClick={() => go('hq')}>ALFS<small>워크</small></button>
+            <button type="button" className="brand" onClick={() => go('today')}>ALFS<small>워크</small></button>
             {grp && <><span className="sep">/</span><span>{grp.n}</span></>}
             {tab !== 'hq' && <><span className="sep">/</span><b>{grp ? cur?.n : dept?.n || cur?.n}</b></>}
             {open && <><span className="sep">/</span><span className="crumb-lead">{open.name}</span></>}
           </div>
           <div className="me"><span className={`role role-${me.role}`}>{ROLES[me.role]?.short}</span><span className="me-n">{me.name}</span></div>
         </div>
-        <nav className="hdr-tabs" ref={tabsRef} aria-label="메뉴">
-          {NAV.map((n) => {
-            if (!n.g) return (
-              <button type="button" key={n.k} aria-current={tab === n.k ? 'page' : undefined} onClick={() => go(n.k)}>
-                {TAB[n.k].n}{badges[n.k] > 0 && <i className="badge">{badges[n.k]}</i>}
-              </button>
-            )
-            const sum = n.tabs.reduce((a, k) => a + (badges[k] || 0), 0)
-            const on = n.tabs.includes(tab)
+        <nav className="hdr-tabs" ref={tabsRef} aria-label="주 메뉴">
+          {mainNav(me.role).map((m) => {
+            const on = tab === m.k || (m.on && m.on.includes(tab))
+            const sum = m.on ? m.on.reduce((a, k) => a + (badges[k] || 0), 0) : (badges[m.k] || 0)
             return (
-              <button type="button" key={n.g} className="nav-grp" aria-current={on ? 'page' : undefined} aria-expanded={on} onClick={() => go(on ? tab : (lastIn.current[n.g] || n.tabs[0]))}>
-                <small className="nav-no">{n.no}</small>{n.n}{n.sub && <small className="nav-sub">({n.sub})</small>}{sum > 0 && <i className="badge">{sum}</i>}
+              <button type="button" key={m.k} aria-current={on ? 'page' : undefined} onClick={() => go(m.k)}>
+                {m.n}{sum > 0 && <i className="badge">{sum}</i>}
               </button>
             )
           })}
+          <button type="button" className="nav-more" aria-expanded={moreOpen} aria-controls="more-menu" onClick={() => setMoreOpen((v) => !v)}>더보기 {moreOpen ? '▴' : '▾'}</button>
           <a className="hdr-link" href="https://alfs.kr" target="_blank" rel="noopener noreferrer">alfs.kr ↗</a>
         </nav>
+        {moreOpen && (
+          <div className="more-menu" id="more-menu" role="navigation" aria-label="전체 메뉴 (더보기)" onClick={(e) => e.target === e.currentTarget && setMoreOpen(false)}>
+            <div className="more-in">
+              <div className="more-h"><b>전체 메뉴</b><button type="button" className="x" aria-label="닫기" onClick={() => setMoreOpen(false)}>×</button></div>
+              <SideMenu ctx={ctx} tab={tab} badges={badges} go={(k) => { setMoreOpen(false); go(k) }} moreDefault />
+            </div>
+          </div>
+        )}
         {grp && (
           <nav className="hdr-sub" aria-label={`${grp.n} 메뉴`}>
             {grp.tabs.map((k) => (

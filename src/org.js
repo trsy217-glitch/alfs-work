@@ -30,6 +30,7 @@ export const SCHEDULE = {
 
 // 메뉴 화면 목록 — 주소(#키)는 예전 그대로, 새 화면만 추가 (journal · trends · partnerhub · dash)
 export const TABS = [
+  { k: 'today', n: '오늘 할 일' },
   { k: 'hq', n: '사무실' },
   { k: 'dash', n: '대시보드' },
   { k: 'ceo', n: '대표실' },
@@ -52,7 +53,18 @@ export const TABS = [
 ]
 export const TAB = Object.fromEntries(TABS.map((t) => [t.k, t]))
 
-// 상단 메뉴: 대표 아래 3개 부서 (1 기획부 · 2 영업부 · 3 운영관리) + 전사 화면
+// 고객 화면 묶음 — 주 메뉴의 '고객'은 역할에 맞는 첫 화면으로 연결
+export const CUSTOMER_TABS = ['sheets', 'scout', 'sales', 'trial', 'partners']
+export const customerHome = (role) => (role === 'admin' ? 'sheets' : role === 'tm' ? 'scout' : role === 'manager' ? 'partners' : 'sales')
+// 주 메뉴 4개 (초보자·영업자도 헷갈리지 않게): 오늘 할 일 · 고객 · 업무일지 · 일정 — 나머지는 '더보기'
+export const mainNav = (role) => [
+  { k: 'today', n: '오늘 할 일' },
+  { k: customerHome(role), n: '고객', on: CUSTOMER_TABS },
+  { k: 'journal', n: '업무일지' },
+  { k: 'schedule', n: '일정' },
+]
+
+// 상단 메뉴: 대표 아래 3개 부서 (1 기획부 · 2 영업부 · 3 운영관리) + 전사 화면 (더보기 안에서 씀)
 export const NAV = [
   { k: 'hq' },
   { k: 'dash' },
