@@ -57,6 +57,35 @@ export function classify(text = '') {
   return 'etc'
 }
 
+// ── ① 고객 오입력 안전장치 (2026-12) ──
+// 아직 고객카드가 없는 신규 샵 이름처럼 보이는 글 (예: '찜질카페 숲', '다온찜질카페 /부재')
+const SHOP_WORD = /(찜질카페|찜질방|사우나|카페|마사지|필라테스|요가|네일|헤어|미용실|스파|족욕|건강원|한의원|약국|바디샵|피부샵|스튜디오)/
+const MEMO_WORD = /(통화|관심|문의|예약|안내|미팅|원장님|말씀|하셨|했음|왔음|드림|보냄|보내|연락|상담|거절|보류|완료|예정)/
+export const looksLikeShopName = (text = '') => {
+  const t = String(text || '').trim()
+  if (!t || t.length > 30 || /\n/.test(t) || /[—·:]/.test(t)) return false
+  if (MEMO_WORD.test(t)) return false
+  return SHOP_WORD.test(t)
+}
+
+/** ① 고객에 적은 내용이 다른 매장명·여러 샵이 섣였을 수 있는지 — 저장 전에 한 번 더 확인 */
+export function journalLeadWarnings(items = [], leads = []) {
+  const out = []
+  for (const it of items) {
+    if (it.sec !== 'lead') continue
+    const t = String(it.text || '').trim()
+    if (!t) continue
+    const l = leads.find((x) => x.id === it.leadId)
+    if (/\n/.test(t)) { out.push(`여러 줄이 ① 고객 한 칸에 들어 있어요: 「${t.split('\n')[0].trim().slice(0, 20)}…」 — 한 줄에 고객 하나씩, 신규 샵 메모는 ② 주요업무로 나눠 적어 주세요.`); continue }
+    if (l && t !== l.name && t.includes(l.name) && t.length > l.name.length + 1) { out.push(`고른 고객 '${l.name}'와 다른 매장명이 섮여 있어요: 「${t.slice(0, 30)}」 — 다른 매장이면 '+ 새 고객 바로 등록'으로 새 고객 카드를 만들거나 ② 주요업무에 적어 주세요.`); continue }
+    if (looksLikeShopName(t)) out.push(`「${t.slice(0, 30)}」은(는) 통화 메모보다 매장 이름 같아요. 새 고객이면 '+ 새 고객 바로 등록', 아직 안 만들 단순 TM 콜은 ② 주요업무에 적어 주세요.`)
+  }
+  return out
+}
+
+/** ① 고객 항목을 ② 주요업무(영업 · 완료)로 옮길 때의 값 — 고객 연결을 끊어 다른 고객 카드에 안 붙게 */
+export const moveToWork = (it = {}) => ({ sec: 'work', cat: 'sales', done: it.done !== false, leadId: null, leadName: '', at: '', booked: '', sent: false })
+
 // 앱의 기록 종류 → 분류
 const TYPE_CAT = { create: 'sales', call: 'sales', book: 'sales', meet: 'sales', contract: 'sales', trial: 'trial', manage: 'partner', order: 'partner', note: null }
 const TYPE_N = { create: '발굴 등록', call: '통화', book: '미팅 예약', meet: '미팅', contract: '계약', trial: '예비샵', manage: '관리', order: '주문', note: '메모' }
