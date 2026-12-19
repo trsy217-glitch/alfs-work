@@ -95,6 +95,7 @@ export default function LeadDetail({ lead: l, ctx, onClose }) {
   const uid = ctx.user.id
   const isOpen = OPEN_STAGES.includes(l.stage)
   const can = areaOf(ctx, l)
+  const showSheet = (!['new', 'called'].includes(l.stage) || l.homeMeeting) || !!l.trial || l.stage === 'won'
   const needAck = isOpen && l.appt && !l.apptAck && salesOf(l).includes(uid)
   const [sureDel, setSureDel] = useState(false)
   const run = async (fn, msg) => { setBusy(true); try { await fn(); ctx.say(msg); return true } catch { ctx.say('저장하지 못했어요. 다시 눌러 주세요.'); return false } finally { setBusy(false) } }
