@@ -17,7 +17,7 @@ export default function BlogFrame({ ctx, tab, badges, runs, children }) {
 export function SideMenu({ ctx, tab, badges, go = ctx.go }) {
   return SIDE.map((sec) => (
     <nav key={sec.h} className="bl-sec">
-      <b className="bl-h">{sec.h}</b>
+      <b className={`bl-h ${sec.g || sec.h === '전사' ? 'bl-dept' : ''}`}>{sec.h}</b>
       {(sec.items || []).map((k) => <Item key={k} k={k} tab={tab} go={go} badge={badges[k]} />)}
       {(sec.teams || []).map((t) => {
         const ppl = t.roles ? ctx.people.filter((m) => t.roles.includes(m.role)) : []

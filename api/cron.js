@@ -18,7 +18,7 @@ import { loadBriefData, sendBriefing } from './_lib/brief.js'
 import { weeklyReport, monthlySettlement } from '../shared/work.js'
 import { OPEN_STAGES } from '../shared/constants.js'
 import { kst, addDays, lastDayOfMonth, weekDays } from '../shared/time.js'
-import { hasSheet, sendWeekToSheet, hasBookSheet, sendBookToSheet, hasCustomerSheet, sendCustomersToSheet } from './_lib/sheet.js'
+import { hasSheet, sendWeekToSheet, hasBookSheet, sendBookToSheet, hasCustomerSheet, sendCustomersToSheet, hasJournalSheet, sendJournalsToSheet } from './_lib/sheet.js'
 import { syncBrain } from './_lib/brain.js'
 import { runSecretaries, sendWeekly } from './_lib/personal.js'
 import { salesDigest, opsDigest } from '../shared/divisions.js'
@@ -147,10 +147,30 @@ export async function runCron(now) {
     }
   }
 
-  // 5-1) 매일 밤 — 고객 리스트 3탭을 구글 시트로 (CUSTOMER_SHEET_URL 이 있을 때)
-  if (now.hm >= 1320 && hasCustomerSheet() && state.customerDay !== now.date) {
-    mark.customerDay = now.date
-    try { const r = await sendCustomersToSheet('자동 (매일 밤)'); if (r.ok) done.push(`customers ${r.counts.tm}/${r.counts.sales}/${r.counts.partner}`); else console.error('customers', r.reason) } catch (e) { console.error('customers', e.message) }
+  // 5-1) 고객 명단 · 진행 상황 → 구글 시트 (CUSTOMER_SHEET_URL 이 있을 때)
+  //   고객 카드가 바뀌면 15분 안에 (근무 시간 07~23시) + 매일 밤 한 번 더
+  if (hasCustomerSheet()) {
+    const nightly = now.hm >= 1320 && state.customerDay !== now.date
+    let changed = false
+    if (!nightly && now.hm >= 420 && now.hm < 1380) {
+      const top = await d.collection('leads').orderBy('updatedAt', 'desc').limit(1).get().catch(() => null)
+      const last = top?.docs[0]?.data()?.updatedAt || ''
+      changed = Boolean(last && last > (state.customerAt || ''))
+    }
+    if (nightly || changed) {
+      if (nightly) mark.customerDay = now.date
+      mark.customerAt = iso()
+      try { const r = await sendCustomersToSheet(nightly ? '자동 (매일 밤)' : '자동 (고객 변경)'); if (r.ok) done.push(`customers ${r.counts.tm}/${r.counts.sales}/${r.counts.partner}`); else console.error('customers', r.reason) } catch (e) { console.error('customers', e.message) }
+    }
+  }
+
+  // 5-2) 매일 밤 — 오늘·어제 업무일지를 구글 시트로 한 번 더 (저장할 때 못 간 것까지 맞춤)
+  if (now.hm >= 1330 && hasJournalSheet() && state.journalDay !== now.date) {
+    mark.journalDay = now.date
+    try {
+      const js = list(await d.collection('journals').where('date', '>=', addDays(now.date, -1)).get())
+      if (js.length) { const r = await sendJournalsToSheet(js, '자동 (매일 밤)'); if (r.ok) done.push(`journals ${r.rows}`); else console.error('journals', r.reason) }
+    } catch (e) { console.error('journals', e.message) }
   }
 
   // 6) 알파 Brain — 바뀐 고객 기록·회의록을 지식으로 쌓고 고객별로 다시 학습 (30분마다, 한 번에 15곳)

@@ -31,7 +31,7 @@ export const SCHEDULE = {
 // 메뉴 화면 목록 — 주소(#키)는 예전 그대로, 새 화면만 추가 (journal · trends · partnerhub · dash)
 export const TABS = [
   { k: 'hq', n: '사무실' },
-  { k: 'dash', n: '한눈에 보기' },
+  { k: 'dash', n: '대시보드' },
   { k: 'ceo', n: '대표실' },
   { k: 'journal', n: '업무일지' },
   { k: 'marketing', n: '마케팅·SNS' },

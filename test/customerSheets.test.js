@@ -47,3 +47,22 @@ test('0. 업종별 요약: 업종(카테고리)마다 단계별 수 + 합계, �
   for (const r of sum) assert.equal(r.length, SUMMARY.head.length)
   assert.deepEqual([SUMMARY.tab, ...SHEETS.map((x) => x.tab)], ['0. 업종별 요약', '1. TM 명단', '2. 영업·미팅·예비샵', '3. 파트너샵'])
 })
+
+test('고객 시트 — 진행 상황 열 (보류·거절 사유 · 다시 연락 · 영업부 전달 · 다음 미팅)', async () => {
+  const { customerSheets: cs, SHEETS: S } = await import('../shared/customerSheets.js')
+  const members = [{ id: 's1', name: '김현수', role: 'sales' }, { id: 's2', name: '이자원', role: 'sales' }, { id: 't', name: '황은경', role: 'tm' }]
+  const leads = [
+    { id: 'a', name: '보류집', stage: 'hold', holdUntil: '2027-01-05T10:00', createdAt: '2026-12-01', updatedAt: '2026-12-17T01:00:00Z' },
+    { id: 'b', name: '전달집', stage: 'booked', appt: { at: '2026-12-19T15:00' }, createdAt: '2026-12-02', handoff: { at: '2026-12-19T15:00', byName: '황은경', createdAt: '2026-12-17T01:00:00Z', acks: { s1: '2026-12-17T02:00:00Z' } } },
+  ]
+  const activity = [{ leadId: 'a', type: 'note', text: '보류 · 원장님 해외 출장', at: '2026-12-17T01:00:00Z' }]
+  const d = cs({ leads, activity, members }, '2026-12-17')
+  const H = Object.fromEntries(S.map((x) => [x.k, x.head]))
+  for (const k of ['tm', 'sales', 'partner']) for (const r of d[k]) assert.equal(r.length, H[k].length, k)
+  const col = (k, row, h) => row[H[k].indexOf(h)]
+  assert.equal(col('tm', d.tm[0], '보류·거절 사유'), '보류 · 원장님 해외 출장')
+  assert.equal(col('tm', d.tm[0], '다시 연락'), '1/5 10:00')
+  assert.equal(col('tm', d.tm[1], '영업부 전달 (미팅)'), '12/19 15:00 · 황은경')
+  assert.equal(col('tm', d.tm[1], '전달 확인'), '김현수 ✔ · 이자원 ☐')
+  assert.equal(col('sales', d.sales[0], '다음 미팅'), '12/19 15:00')
+})

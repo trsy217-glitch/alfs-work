@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { SideMenu } from './BlogFrame.jsx'
 
-// 휴대폰 아래 탭바 — 엄지로 바로: 사무실 · 한눈에 · 내 고객 · 업무일지 · 전체 메뉴
+// 휴대폰 아래 탭바 — 엄지로 바로: 사무실 · 대시보드 · 내 고객 · 업무일지 · 전체 메뉴
 const MY_CUSTOMERS = { tm: 'scout', sales: 'sales', lead: 'sales', manager: 'partners' }
 
 export default function MobileBar({ ctx, tab, badges }) {
@@ -15,7 +15,7 @@ export default function MobileBar({ ctx, tab, badges }) {
   const cust = MY_CUSTOMERS[ctx.me.role] || 'scout'
   const items = [
     { k: 'hq', n: '사무실', i: '🏢' },
-    { k: 'dash', n: '한눈에', i: '📊' },
+    { k: 'dash', n: '대시보드', i: '📊' },
     { k: cust, n: '내 고객', i: '👥', on: ['scout', 'sales', 'trial', 'partners', 'sheets'] },
     { k: 'journal', n: '업무일지', i: '📝' },
   ]

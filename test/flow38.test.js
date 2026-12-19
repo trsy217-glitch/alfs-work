@@ -15,8 +15,8 @@ test('업무일지 — 고객 연결 · 고객별 모아보기 · 시트 고객 
   const g = journalByCustomer([j1, j2])
   assert.deepEqual(g.map((x) => x.leadName), ['망원 카페', '합정 필라테스'])
   assert.equal(g[0].items.length, 3)
-  assert.equal(SHEET_HEAD[4], '고객')
-  assert.equal(journalLines(j2)[0][4], '망원 카페')
+  assert.equal(SHEET_HEAD[3], '고객')
+  assert.equal(journalLines(j2)[0][3], '망원 카페')
 })
 
 test('엑셀 명단 — 머리줄 열 맞추기 · 전화번호 · 중복', () => {
@@ -33,16 +33,25 @@ test('엑셀 명단 — 머리줄 열 맞추기 · 전화번호 · 중복', () =
   assert.equal(fmtPhone('0212345678'), '02-1234-5678')
 })
 
-test('한눈에 보기 — 흐름 · 사람별 · 재고 · 미결제', () => {
-  const leads = [{ id: 'a', stage: 'new', createdAt: '2026-12-17T01:00:00Z' }, { id: 'b', stage: 'booked', salesId: 'u2', appt: { at: '2026-12-17T15:00' } }, { id: 'c', stage: 'won', contract: { date: '2026-12-02' } }, { id: 'd', stage: 'lost' }, { id: 'e', stage: 'hold' }]
-  const o = overview({ leads, activity: [{ by: 'u1', type: 'call', at: '2026-12-17T02:00:00Z' }], members: [{ id: 'u1', name: 'TM', role: 'tm' }, { id: 'u2', name: '영업', role: 'sales' }], stock: [{ kind: 'in', item: '오륜미네랄', qty: 20, date: '2026-12-01' }, { kind: 'out', item: '오륜미네랄', qty: 15, date: '2026-12-10', amount: 300000, paid: false }], journals: [{ uid: 'u1', date: '2026-12-17' }] }, '2026-12-17')
+test('대시보드 — 기간 · 흐름 · 사람별 · 매출·매입·비용·결제', async () => {
+  const { periodRange } = await import('../shared/dashboard.js')
+  assert.deepEqual(periodRange('week', '2026-12-17'), { from: '2026-12-14', to: '2026-12-20' })
+  assert.deepEqual(periodRange('lastweek', '2026-12-17'), { from: '2026-12-07', to: '2026-12-13' })
+  assert.deepEqual(periodRange('nextweek', '2026-12-20'), { from: '2026-12-21', to: '2026-12-27' })
+  assert.deepEqual(periodRange('yesterday', '2026-12-01'), { from: '2026-11-30', to: '2026-11-30' })
+  const leads = [{ id: 'a', stage: 'new', createdAt: '2026-12-17T01:00:00Z' }, { id: 'b', stage: 'booked', salesId: 'u2', appt: { at: '2026-12-17T15:00' } }, { id: 'c', stage: 'won', contract: { date: '2026-12-15' } }, { id: 'd', stage: 'lost' }, { id: 'e', stage: 'hold' }]
+  const data = { leads, activity: [{ by: 'u1', type: 'call', at: '2026-12-16T16:00:00Z' }], members: [{ id: 'u1', name: 'TM', role: 'tm' }, { id: 'u2', name: '영업', role: 'sales' }],
+    stock: [{ kind: 'in', item: '오륜미네랄', qty: 20, date: '2026-12-15', amount: 200000, paid: true }, { kind: 'out', item: '오륜미네랄', qty: 15, date: '2026-12-17', amount: 300000, paid: false }, { kind: 'out', item: '오륜미네랄', qty: 1, date: '2026-12-16', amount: 20000, paid: true }],
+    expenses: [{ date: '2026-12-17', amount: 15000, status: 'pending' }, { date: '2026-12-17', amount: 9000, status: 'rejected' }] }
+  const o = overview(data, '2026-12-17', 10, periodRange('today', '2026-12-17'))
   assert.deepEqual(o.flow.map((f) => f.n2), [1, 1, 0, 0, 1])
-  assert.deepEqual(o.side.map((f) => f.n2), [1, 1])
-  assert.equal(o.kpi.calls, 1); assert.equal(o.kpi.meetings, 1); assert.equal(o.kpi.wonMonth, 1); assert.equal(o.kpi.newLeads, 1)
-  assert.equal(o.people.find((p) => p.id === 'u2').today, 1)
-  assert.equal(o.people.find((p) => p.id === 'u1').journal, 'today')
-  assert.equal(o.levels[0].left, 5); assert.equal(o.levels[0].low, true)
-  assert.equal(o.money.receive, 300000)
+  assert.equal(o.kpi.calls, 1)   // 12/16 16:00 UTC = 12/17 01:00 한국
+  assert.equal(o.kpi.meetings, 1); assert.equal(o.kpi.won, 0); assert.equal(o.kpi.newLeads, 1)
+  assert.equal(o.people.find((p) => p.id === 'u2').todo, 1)
+  assert.deepEqual([o.money.sales, o.money.buy, o.money.cost, o.money.paid, o.money.unpaid], [300000, 0, 15000, 0, 300000])
+  const w = overview(data, '2026-12-17', 10, periodRange('week', '2026-12-17'))
+  assert.deepEqual([w.money.sales, w.money.buy, w.money.paid, w.kpi.won], [320000, 200000, 20000, 1])
+  assert.equal(w.levels[0].left, 4); assert.equal(w.levels[0].low, true)
 })
 
 test('메뉴 — 예전 주소 그대로 + 한눈에 보기 추가', () => {

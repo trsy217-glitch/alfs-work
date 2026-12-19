@@ -5,6 +5,7 @@
 // 원본: 고객 카드(leads) + 기록(activity) + 미네랄 재고(stock, leadId 연결). 기존 자료는 읽기만 합니다.
 import { STAGE, TRIAL_TYPE, CONTRACT, trialDay, TRIAL_DAYS } from './constants.js'
 import { CALL_RESULT } from './constants.js'
+import { salesTeam } from './handoff.js'
 
 export const WEB3D = [{ k: 'none', n: '미설치' }, { k: 'setup', n: '세팅 중' }, { k: 'live', n: '운영 중' }]
 export const AISEC = [{ k: 'none', n: '미세팅' }, { k: 'setup', n: '세팅 완료' }, { k: 'using', n: '사용 중' }, { k: 'idle', n: '사용 안 함' }]
@@ -12,8 +13,8 @@ const N = (list) => Object.fromEntries(list.map((o) => [o.k, o.n]))
 export const WEB3D_N = N(WEB3D), AISEC_N = N(AISEC)
 
 export const SHEETS = [
-  { k: 'tm', n: '① TM 명단', tab: '1. TM 명단', old: 'TM명단', head: ['등록일', '매장명', '원장·담당자', '연락처', '업종', '지역', '담당 TM', '통화 수', '최근 통화', '최근 콜 결과', '미팅 약속', '부재', '거절', '현재 단계', '메모'] },
-  { k: 'sales', n: '② 영업·예비샵', tab: '2. 영업·미팅·예비샵', old: '영업_미팅_예비샵', head: ['매장명', '업종', '담당 영업', '단계', '미팅 수', '1차 미팅', '2차 미팅', '3차 미팅', '4차 미팅', '5차 미팅', '홈미팅', '예비샵', '들어간 수량(병)', '예비샵 시작', '진행 일차', '비용(원)', '비용 내역', '계약', '계약 금액(원)', '계약일', '파트너샵'] },
+  { k: 'tm', n: '① TM 명단', tab: '1. TM 명단', old: 'TM명단', head: ['등록일', '매장명', '원장·담당자', '연락처', '업종', '지역', '담당 TM', '통화 수', '최근 통화', '최근 콜 결과', '미팅 약속', '부재', '거절', '현재 단계', '메모', '최근 기록일', '보류·거절 사유', '다시 연락', '영업부 전달 (미팅)', '전달 확인'] },
+  { k: 'sales', n: '② 영업·예비샵', tab: '2. 영업·미팅·예비샵', old: '영업_미팅_예비샵', head: ['매장명', '업종', '담당 영업', '단계', '미팅 수', '1차 미팅', '2차 미팅', '3차 미팅', '4차 미팅', '5차 미팅', '홈미팅', '예비샵', '들어간 수량(병)', '예비샵 시작', '진행 일차', '비용(원)', '비용 내역', '계약', '계약 금액(원)', '계약일', '파트너샵', '다음 미팅', '영업부 전달 확인', '최근 진행 (기록)', '최근 기록일'] },
   { k: 'partner', n: '③ 파트너샵', tab: '3. 파트너샵', old: '파트너샵', head: ['매장명', '업종', '연락처', '계약일', '담당 매니저', '출고 누계(병)', '최근 출고', '다음 재발주', 'web3d', 'AI 비서 세팅', 'AI 비서 사용', '마지막 관리', '관리 메모'] },
 ]
 
@@ -23,6 +24,12 @@ const short = (t, n = 40) => String(t || '').replace(/^\[[^\]]*\]\s*/, '').repla
 
 export function customerSheets({ leads = [], activity = [], stock = [], members = [] }, today = '') {
   const name = (id) => members.find((m) => m.id === id)?.name || ''
+  const team = salesTeam(members)
+  const dt = (at) => (at ? `${md(at)} ${String(at).slice(11, 16)}`.trim() : '')
+  // 영업부 전달: 미팅 일정 · 확인한 사람 (예: 김현수 ✔ · 이자원 ☐)
+  const ho = (l) => (l.handoff?.createdAt ? [`${dt(l.handoff.at)} · ${l.handoff.byName || name(l.handoff.by)}`, team.map((m) => `${m.name} ${l.handoff.acks?.[m.id] ? '✔' : '☐'}`).join(' · ')] : ['', ''])
+  // 보류·거절 사유: 그 단계일 때 마지막 '보류 · …' / '거절 · …' 기록
+  const why = (l, acts) => (['hold', 'lost'].includes(l.stage) ? short((acts.slice().reverse().find((a) => /^(보류|거절)\s*·/.test(String(a.text || ''))) || {}).text, 60) : '')
   const byLead = {}
   for (const a of activity) (byLead[a.leadId] ||= []).push(a)
   for (const k in byLead) byLead[k].sort((a, b) => String(a.at).localeCompare(String(b.at)))
@@ -38,10 +45,11 @@ export function customerSheets({ leads = [], activity = [], stock = [], members 
     const last = calls[calls.length - 1]
     const booked = acts.find((a) => a.type === 'book') || (l.appt?.at ? { apptAt: l.appt.at } : null)
     const met = ['booked', 'met', 'nego', 'trial', 'won', 'undecided'].includes(l.stage)
-    const rejected = calls.some((c) => c.result === 'reject') || (l.stage === 'lost' && !l.meetings)
+    const rejected = acts.some((c) => c.result === 'reject') || (l.stage === 'lost' && !l.meetings)
     return [d10(l.createdAt), l.name, l.person || '', l.phone || '', l.category || '', l.region || '', name(l.tmId), l.calls || calls.length,
       d10(last?.at), last ? CALL_RESULT[last.result]?.n || short(last.text, 20) : '', met ? `O${booked?.apptAt ? ` ${md(booked.apptAt)}` : ''}` : '',
-      calls.filter((c) => c.result === 'noanswer').length || '', rejected ? 'O' : '', STAGE[l.stage]?.n || '', short(l.lastText, 60)]
+      calls.filter((c) => c.result === 'noanswer').length || '', rejected ? 'O' : '', STAGE[l.stage]?.n || '', short(l.lastText, 60),
+      d10(l.updatedAt), why(l, acts), l.stage === 'hold' ? dt(l.holdUntil) : d10(l.nextCall) ? dt(l.nextCall) : '', ...ho(l)]
   })
 
   // ② 영업·예비샵 — 미팅이 잡힌 적 있는 고객
@@ -54,7 +62,8 @@ export function customerSheets({ leads = [], activity = [], stock = [], members 
     return [l.name, l.category || '', name(l.salesId), STAGE[l.stage]?.n || '', l.meetings || 0, ...meets,
       l.homeMeeting ? 'O' : '', t.type ? TRIAL_TYPE[t.type]?.n || '' : '', t.type || qty ? qty || '' : '', t.start || '',
       t.start && l.stage === 'trial' ? `${Math.min(trialDay(l, today), TRIAL_DAYS)}일차` : '', t.cost || '', t.costMemo || '',
-      l.contract?.status ? CONTRACT[l.contract.status]?.n || '' : '', l.contract?.amount || '', l.contract?.date || '', l.stage === 'won' ? 'O' : '']
+      l.contract?.status ? CONTRACT[l.contract.status]?.n || '' : '', l.contract?.amount || '', l.contract?.date || '', l.stage === 'won' ? 'O' : '',
+      l.appt?.at && l.appt.at >= today ? dt(l.appt.at) : '', ho(l)[1], short(l.lastText, 60), d10(l.updatedAt)]
   })
 
   // ③ 파트너샵 — 계약 완료(파트너샵) 고객

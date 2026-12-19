@@ -36,10 +36,12 @@ test('업무일지: 글자로 자동 분류 · 그날 기록으로 미리 채움
   assert.equal(row.items.length, 5)
   assert.deepEqual(row.counts, { sales: 2, meet: 1, logi: 1 })
   assert.deepEqual(countByCat(row.items), row.counts)
-  assert.equal(journalLines(row).length, 6)   // 항목 5 + 메모 1
+  assert.equal(journalLines(row).length, 7)   // 항목 5 + ③ 공유 1 + ④ 내일 1
   const csv = journalCsv([row])
-  assert.ok(csv.startsWith('﻿날짜,이름,부서,분류,고객,한 일'))
-  assert.match(csv, /2026-12-13,이자원,운영관리,재고·출고·택배,,출고 오륜미네랄 3 · 망원 카페,O,자동/)
+  assert.ok(csv.startsWith('﻿이름,날짜,구분,분류,고객,내용,상태,일정,참고사항'))
+  assert.match(csv, /이자원,2026-12-13,② 주요업무,재고·출고·택배,,출고 오륜미네랄 3 · 망원 카페,완료/)
+  assert.match(csv, /이자원,2026-12-13,③ 공유·특이,,,물류팀 6병 준비,공유/)
+  assert.match(csv, /이자원,2026-12-13,④ 내일 예정,,,견적서,예정/)
 })
 
 test('개인비서: 어제 한 일(일지) · 오늘 일정·할 일·수행할 것 · 알릴 것 → 대표비서가 전달', () => {

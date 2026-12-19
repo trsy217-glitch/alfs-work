@@ -1217,3 +1217,71 @@ a.btn-mini { text-decoration: none; }
   .shell:has(.dock) .fab { bottom: calc(136px + env(safe-area-inset-bottom, 0px)); }
   .screen-in:has(.dock) { padding-bottom: calc(210px + env(safe-area-inset-bottom, 0px)); }
 }
+
+/* 업무일지 4칸 (① 고객 · ② 주요업무 · ③ 공유·특이 · ④ 내일 예정) */
+.jr-sec { border-radius: 12px; padding: 10px 10px 8px; display: grid; gap: 6px; border: 1px solid var(--line); border-left-width: 5px; }
+.jr-sec h3 { margin: 0 0 2px; font-size: 14.5px; display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; }
+.jr-sec h3 small { font-weight: 400; font-size: 12px; color: var(--ink2); }
+.jr-sec.s-lead { border-left-color: #3B82F6; background: rgba(59,130,246,.06); }
+.jr-sec.s-work { border-left-color: #22C55E; background: rgba(34,197,94,.06); }
+.jr-sec.s-share { border-left-color: #EAB308; background: rgba(234,179,8,.07); }
+.jr-sec.s-next { border-left-color: #8B5CF6; background: rgba(139,92,246,.07); }
+.jr-line { display: flex; gap: 6px; align-items: center; }
+.jr-line .inp { padding: 7px 9px; font-size: 13.5px; }
+.jr-line .jr-t { flex: 1 1 200px; min-width: 0; }
+.jr-line .jr-lead { flex: 0 0 150px; }
+.jr-line .jr-c { flex: 0 0 132px; }
+.jr-line .jr-n { flex: 0 1 170px; min-width: 0; }
+.jr-line .jr-at { flex: 0 0 190px; }
+.jr-line .x { border: 0; background: none; font-size: 18px; color: var(--ink3, #9CA3AF); padding: 0 4px; flex: none; }
+.jr-st { flex: none; border: 0; border-radius: 999px; padding: 6px 11px; font-size: 12.5px; font-weight: 700; background: #F97316; color: #fff; min-width: 58px; }
+.jr-st.on { background: #16A34A; }
+.jr-st.sm { padding: 1px 8px; font-size: 11px; min-width: 0; margin-right: 4px; display: inline-block; }
+.jr-meet { flex: none; border: 1px dashed #3B82F6; background: none; color: #3B82F6; border-radius: 8px; padding: 6px 10px; font-size: 12.5px; font-weight: 600; }
+.jr-meet:disabled { opacity: .4; }
+.jr-sched { flex: none; font-size: 12.5px; font-weight: 600; color: #2563EB; white-space: nowrap; }
+.jr-plus { justify-self: start; border: 0; background: none; color: var(--ink2); font-size: 13px; padding: 4px 2px; font-weight: 600; }
+.jr-grp2 { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 8px; padding: 6px 8px; border-radius: 8px; margin-top: 4px; }
+.jr-grp2 ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; font-size: 13.5px; }
+.jr-sec-n { font-size: 12px; font-weight: 700; color: var(--ink2); }
+.jr-grp2.s-lead { background: rgba(59,130,246,.07); } .jr-grp2.s-work { background: rgba(34,197,94,.07); } .jr-grp2.s-share { background: rgba(234,179,8,.08); } .jr-grp2.s-next { background: rgba(139,92,246,.08); }
+/* 영업부 전달 */
+.ho-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.ho-list li { border: 1px solid var(--line); border-left: 4px solid #3B82F6; border-radius: 10px; padding: 8px 10px; display: grid; gap: 4px; }
+.ho-list li.done { border-left-color: #16A34A; opacity: .75; }
+.ho-top { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
+.ho-at { font-weight: 700; color: #2563EB; font-size: 13.5px; }
+.ho-text { margin: 0; font-size: 13px; color: var(--ink2); }
+.ho-acks { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.ho-ack { border: 1px solid var(--line); border-radius: 999px; padding: 3px 10px; font-size: 12.5px; background: var(--surface); color: var(--ink2); }
+.ho-ack.ok { border-color: rgba(22,163,74,.5); color: #16A34A; font-weight: 600; }
+.ho-ack.me { border: 0; background: #2563EB; color: #fff; font-weight: 700; padding: 7px 14px; }
+@media (max-width: 719px) {
+  .jr-line { flex-wrap: wrap; padding: 6px 30px 8px 0; border-bottom: 1px dashed var(--line); position: relative; }
+  .jr-line .jr-t { flex: 1 1 100%; order: 1; }
+  .jr-line .jr-lead, .jr-line .jr-c { flex: 1 1 auto; order: 0; }
+  .jr-line .jr-n { flex: 1 1 60%; order: 2; }
+  .jr-line .jr-st { order: 2; } .jr-line .jr-meet, .jr-line .jr-at, .jr-line .jr-sched { order: 2; }
+  .jr-line .jr-at { flex: 1 1 60%; }
+  .jr-line .x { position: absolute; right: 0; top: 10px; }
+  .ov-h { flex-wrap: wrap; }
+  .jr-grp2 { grid-template-columns: 1fr; gap: 2px; }
+}
+
+/* 부서 머리글 (① 기획부 · ② 영업부 · ③ 운영관리 · 전사) — 2배 크기 · 자주색 */
+.bl-h.bl-dept { font-size: 24px; line-height: 1.25; color: #86198F; letter-spacing: -.01em; padding: 10px 8px 6px; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .bl-h.bl-dept { color: #D884F5; } }
+:root[data-theme="dark"] .bl-h.bl-dept { color: #D884F5; }
+/* 대시보드 기간 · 매출·매입·비용·결제 */
+.ov-period { display: flex; flex-wrap: wrap; gap: 8px; }
+.ov-period > span { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; padding: 3px; background: var(--surface); }
+.ov-period button { border: 0; background: none; color: var(--ink2); border-radius: 999px; padding: 7px 14px; font-size: 13.5px; font-weight: 600; }
+.ov-period button[aria-selected="true"] { background: var(--blue); color: #fff; }
+.ov-money { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; border-top: 0; padding-top: 0; }
+.ov-m { text-align: left; border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 12px; padding: 12px; display: grid; gap: 3px; border-top: 4px solid var(--line); }
+.ov-m span { font-size: 13px; font-weight: 700; color: var(--ink2); }
+.ov-m b { font-size: 20px; letter-spacing: -.02em; }
+.ov-m small { font-size: 11.5px; color: var(--ink2); }
+.ov-m.m-in { border-top-color: #16A34A; } .ov-m.m-out { border-top-color: #DC2626; } .ov-m.m-warn { border-top-color: #F97316; }
+.ov-moneyline { border-top: 1px dashed var(--line); padding-top: 8px; }
+@media (max-width: 719px) { .ov-money { grid-template-columns: 1fr 1fr; } .ov-m b { font-size: 17px; } .ov-period button { padding: 7px 11px; } .bl-h.bl-dept { font-size: 22px; } }

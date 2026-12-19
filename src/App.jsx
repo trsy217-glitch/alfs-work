@@ -33,6 +33,7 @@ import Stock from './pages/Stock.jsx'
 import Trial from './pages/Trial.jsx'
 import Meeting from './pages/Meeting.jsx'
 import Overview from './pages/Overview.jsx'
+import { handoffs, pendingFor } from '../shared/handoff.js'
 import './styles.css'
 
 export default function App() {
@@ -107,7 +108,7 @@ function Join({ user, onOut }) {
 /* ─────────────── 권한 대기: 메뉴만 보기 ─────────────── */
 const LOCK_INFO = {
   hq: '가상 사무실 — 부서별 방과 팀원·AI 비서팀이 일하는 모습을 보는 첫 화면',
-  dash: '한눈에 보기 — 고객 흐름 · 팀 오늘 · 재고·돈 · 트렌드', ceo: '대표 승인·직원 관리', scout: '전화 발굴 → 미팅 예약', sales: '대면 미팅 → 계약 협의',
+  dash: '대시보드 — 기간별 고객 흐름 · 팀 · 매출·매입·비용·결제 · 재고 · 트렌드', ceo: '대표 승인·직원 관리', scout: '전화 발굴 → 미팅 예약', sales: '대면 미팅 → 계약 협의',
   trial: '체험·위탁 예비샵 · 팀장 7일 체크 → 파트너샵·미결', partners: '계약 후 관리·재발주',
   sheets: '고객 리스트 3시트 — TM 명단 · 영업·예비샵 · 파트너샵', journal: '하루 업무일지 — 체크로 자동 분류 · 모아보기 · 개인 구글 시트', trends: '매일 SNS 트렌드·이슈 키워드·콘텐츠 제안', partnerhub: '파트너샵 시스템(준비 중) · 알프스 요정 안내',
   stock: '미네랄 입고·출고·결제 · 남은 재고', finance: '비용·영수증 · 매출·매입 · 차량운행일지',
@@ -230,12 +231,14 @@ function Main({ user, me, onOut }) {
     const tasks = buildTasks(leads || [], events)
     const mine = tasks.filter((x) => isMine(x, user.id) && x.day <= today && !x.done).length
     const ack = (leads || []).filter((l) => OPEN_STAGES.includes(l.stage) && l.appt && !l.apptAck && salesOf(l).includes(user.id)).length
+    const ho = pendingFor(handoffs(leads || [], members, today), user.id)   // 영업부 전달 — 내가 아직 확인 안 한 것
     return {
       ceo: mine + ack + (isAdmin ? expenses.filter((e) => e.status === 'pending').length : 0),
       finance: isAdmin ? expenses.filter((e) => e.status === 'pending').length : 0,
       marketing: isAdmin ? contents.filter((c) => c.status === 'review').length : 0,
       team: members.filter((m) => m.role === 'pending').length,
       journal: myJournals && !myJournals.some((j) => j.date === today) ? 1 : 0,
+      ...(ho ? { sales: ho, dash: ho } : {}),
     }
   }, [leads, events, expenses, contents, members, user.id, today, isAdmin, myJournals])
 

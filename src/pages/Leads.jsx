@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { createLead, editLead, act, deleteLead } from '../store.js'
 import { BookSheet } from './LeadDetail.jsx'
 import LeadImport from './LeadImport.jsx'
+import HandoffBoard from './Handoff.jsx'
 import { REJECT_WHY, REJECT_WHY_N } from '../../shared/recordRules.js'
 import { CATEGORIES, CONTRACT, DUTIES, OPEN_STAGES, OWNER_OF_STAGE, STAGES, STAGE, salesOf } from '../../shared/constants.js'
 import { fmtWhen, nowLocal } from '../../shared/time.js'
@@ -54,6 +55,7 @@ export default function Leads({ ctx, preset }) {
         {scout && <button type="button" className="btn-ghost sm" onClick={() => setImporting(true)}>📄 엑셀 명단 올리기</button>}
       </div>
       <div className="search"><input id="q" className="inp" value={q} onChange={(e) => setQ(e.target.value)} placeholder="매장·이름·전화번호·지역 검색" aria-label="고객 검색" /></div>
+      {preset === 'sales' && <HandoffBoard ctx={ctx} compact />}
       {scout && view !== 'board' && (
         <div className="lt-tabs" role="tablist" aria-label="고객발굴 분류">
           {SCOUT_TABS.map((t) => <button type="button" role="tab" key={t.k} aria-selected={tabK === t.k} className={`lt-${t.k}`} onClick={() => setTabK(t.k)}>{t.n} <small>{leads.filter((l) => match(l) && inTab(l, t)).length}</small></button>)}
