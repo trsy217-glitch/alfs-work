@@ -2,7 +2,7 @@
 //   status · receipt · prep · after-meeting · draft · notify · weekSheet · bookSheet
 //   brainAsk · brainLearn · brainSync (알파 Brain) · job · jobKeep · jobNotify (업무 배정)
 //   customerSheet (고객 리스트 3탭 → 구글 시트) · journalSheet (업무일지 → 개인 구글 시트) · fairy (알프스 요정) · secretaryNow · trendNow · snsNow
-import { adminReady, db, verifyUser, getSettings, agentOn, logRun } from './_lib/admin.js'
+import { adminReady, db, iso, verifyUser, getSettings, agentOn, logRun } from './_lib/admin.js'
 import { hasClaude, hasGemini } from './_lib/ai.js'
 import { hasTelegram, send } from './_lib/tg.js'
 import { hasSheet, sendWeekToSheet, hasBookSheet, sendBookToSheet, hasJournalSheet, sendJournalsToSheet, hasCustomerSheet, sendCustomersToSheet } from './_lib/sheet.js'
