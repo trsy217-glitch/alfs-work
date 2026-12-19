@@ -10,6 +10,7 @@ import { Chips, Icon, PersonPick, Sheet, StagePill, moneyInput, parseMoney, useS
 import { TrialStartSheet } from './Trial.jsx'
 import { CALL_NEXT, CALL_RULE_TEXT, CHANCE, CHANCE_N, CONCERNS, CONCERNS_N, DECIDER, DECIDER_N, INTEREST, MEET_RULE_TEXT, MIN_CALL, REACTION, REJECT_WHY, TIMING, TIMING_N, WHO, callText, checkCall, checkMeet, consultSummary, meetText } from '../../shared/recordRules.js'
 import { LeadForm, canDeleteLead } from './Leads.jsx'
+import { bookingFields } from '../../shared/handoff.js'
 
 /** 각자 맡은 영역만 기록·수정, 나머지는 보기만. 대표는 전부 */
 export function areaOf(ctx, l) {
@@ -25,6 +26,56 @@ export function areaOf(ctx, l) {
 const LOG_LABEL = {
   create: '고객 등록', call: '통화', manage: '샵 관리', check: '완료 체크', book: '미팅 예약', ack: '예약 확인', meet: '미팅 결과', contract: '계약',
   note: '메모', assign: '담당 변경', stage: '단계 변경', order: '주문', prep: '다음 미팅 준비', tg: '텔레그램 메모', trial: '예비샵 지정', trialcheck: '예비샵 체크', trialend: '예비샵 마무리', comment: '댓글',
+}
+
+/** 고객 카드 맨 위 핵심 4가지 — 전화 · 주소 · 직전 미팅 3줄 요약 · 다음 일정 */
+function lastMeeting(l, logs = []) {
+  const meet = [...logs].reverse().find((g) => g.type === 'meet' && g.text)
+  if (meet) {
+    const all = String(meet.text).split('\n').map((s) => s.trim()).filter(Boolean)
+    const pick = (k) => all.find((s) => s.startsWith(`■ ${k}`))
+    let lines = ['고민·원하는 것', '제안·반응', '다음 할 일'].map(pick).filter(Boolean)
+    if (!lines.length) lines = all.filter((s) => !s.startsWith('[')).slice(0, 3)
+    if (!lines.length) lines = all.slice(0, 3)
+    return { at: meet.at, lines: lines.slice(0, 3).map((s) => s.replace(/^■\s*[^:]+:\s*/, '').slice(0, 90)) }
+  }
+  const c = l.consult
+  if (c?.at) {
+    const lines = [c.need && `고민: ${c.need}`, c.concern && `걱정: ${c.concern}`, c.todo && `다음 할 일: ${c.todo}${c.due ? ` (${c.due.slice(5).replace('-', '/')}까지)` : ''}`].filter(Boolean)
+    if (lines.length) return { at: c.at, lines: lines.slice(0, 3).map((s) => String(s).slice(0, 90)) }
+  }
+  const note = [...logs].reverse().find((g) => g.text && ['note', 'tg', 'call'].includes(g.type))
+  if (note) return { at: note.at, lines: [String(note.text).split('\n')[0].slice(0, 90)] }
+  return null
+}
+function nextSchedule(l) {
+  if (OPEN_STAGES.includes(l.stage) && l.appt?.at) return { at: l.appt.at, label: `미팅 · ${l.appt.place || '매장 방문'}${l.apptAck ? '' : ' · 확인 전'}` }
+  if (OPEN_STAGES.includes(l.stage) && l.nextCall) return { at: l.nextCall, label: '다음 통화' }
+  if (l.nextManage) return { at: l.nextManage, label: '다음 관리' }
+  if (l.stage === 'won' && l.partner?.nextReorder) return { at: `${l.partner.nextReorder}T10:00`, label: '재발주 예상' }
+  return null
+}
+function KeyStrip({ l, logs, ctx }) {
+  const meet = lastMeeting(l, logs)
+  const next = nextSchedule(l)
+  return (
+    <section className="d-key" aria-label="핵심 정보">
+      <div className="dk dk-phone">
+        <span>전화</span>
+        {l.phone ? <span className="dk-v"><a href={telHref(l.phone)} className="call-btn"><Icon k="phone" size={16} /> {fmtPhone(l.phone)}</a>
+          <button type="button" className="link small" onClick={() => navigator.clipboard?.writeText(l.phone).then(() => ctx.say('번호를 복사했어요'), () => {})}>복사</button></span> : <b>—</b>}
+      </div>
+      <div className="dk dk-addr"><span>주소</span><b>{l.region || '—'}</b></div>
+      <div className="dk dk-meet">
+        <span>직전 미팅 {meet?.at && <small className="muted">{fmtAgo(meet.at)}</small>}</span>
+        {meet ? <ul>{meet.lines.map((s, i) => <li key={i}>{s}</li>)}</ul> : <em className="muted small">아직 미팅 기록이 없어요</em>}
+      </div>
+      <div className="dk dk-next">
+        <span>다음 일정</span>
+        {next ? <><b>{fmtWhen(next.at)}</b><small className="muted">{next.label}</small></> : <em className="muted small">잡힌 일정 없음</em>}
+      </div>
+    </section>
+  )
 }
 
 export default function LeadDetail({ lead: l, ctx, onClose }) {
@@ -67,64 +118,20 @@ export default function LeadDetail({ lead: l, ctx, onClose }) {
       </header>
 
       <div className="d-body">
+        <KeyStrip l={l} logs={logs} ctx={ctx} />
         <div className="d-cols">
           <div className="d-main">
-            <h3 className="d-sec">고객 정보</h3>
-            <div className="info">
-              <div className="info-row"><span>원장·담당자</span><b>{l.person || '—'}</b></div>
-              <div className="info-row"><span>전화</span>
-                {l.phone ? <span className="phone"><a href={telHref(l.phone)} className="call-btn"><Icon k="phone" size={18} /> {fmtPhone(l.phone)}</a>
-                  <button type="button" className="link small" onClick={() => navigator.clipboard?.writeText(l.phone).then(() => ctx.say('번호를 복사했어요'), () => {})}>복사</button></span> : <b>—</b>}
-              </div>
-              <div className="info-row"><span>지역·업종</span><b>{[l.region, l.category].filter(Boolean).join(' · ') || '—'}</b></div>
-            </div>
-            <h3 className="d-sec">담당</h3>
-            <div className="duties">
-              {DUTIES.map((d) => {
-                const ids = d.k === 'salesId' ? salesOf(l) : [l[d.k]].filter(Boolean)
-                const mine = ids.includes(uid)
-                return (
-                  <div key={d.k} className={`${OWNER_OF_STAGE[l.stage] === d.k ? 'now' : ''} ${mine ? 'is-me' : ''}`}>
-                    <span>{d.n}{OWNER_OF_STAGE[l.stage] === d.k && <em>지금</em>}{mine && <em className="me-tag">나</em>}</span>
-                    <b>{ids.length ? ids.map((id) => ctx.nameOf(id)).join(' · ') : <span className="muted">미정</span>}</b>
-                  </div>
-                )
-              })}
-            </div>
-
-            <h3 className="d-sec">진행 상황</h3>
-            <div className="status">
-              {isOpen ? (
-                <div className={l.appt ? (l.apptAck ? '' : 'hot') : 'off'}>
-                  <span>미팅 예약</span><b>{l.appt?.at ? fmtWhen(l.appt.at) : '없음'}</b>
-                  {l.appt?.place && <small>{l.appt.place}</small>}
-                  {l.appt && <small>{l.apptAck ? '영업 확인 완료' : '영업 미확인'}</small>}
-                </div>
-              ) : l.stage === 'won' ? (
-                <div className="hot-green"><span>다음 재발주 예상</span><b>{l.partner?.nextReorder ? fmtWhen(l.partner.nextReorder) : '—'}</b><small>주기 {l.partner?.cycleDays || DEFAULT_REORDER_DAYS}일 · 주문 {l.orders || 0}회</small></div>
-              ) : null}
-              <div><span>미팅 횟수</span><b>{l.meetings || 0}회</b><small>통화 {l.calls || 0}회</small></div>
-              <div className={l.contract ? '' : 'off'}><span>계약</span><b>{l.contract ? CONTRACT[l.contract.status]?.n : '—'}</b>{l.contract?.amount ? <small>{won(l.contract.amount)}원</small> : null}</div>
-              {isOpen && <div className={l.nextCall ? '' : 'off'}><span>다음 통화</span><b>{l.nextCall ? fmtWhen(l.nextCall) : '—'}</b></div>}
-              <div className={l.nextManage ? '' : 'off'}><span>다음 관리</span><b>{l.nextManage ? fmtWhen(l.nextManage) : '—'}</b><small>관리 {l.manages || 0}회</small></div>
-            </div>
-
             {needAck && (
               <button type="button" className="btn-primary ack" disabled={busy}
-                onClick={() => run(async () => { await act(ctx.user, l, { type: 'ack', text: `${fmtWhen(l.appt.at)} 미팅 확인했습니다` }, { apptAck: true }); callAgent('notify', { kind: 'ack', leadId: l.id }) }, '예약을 확인했어요')}>
+                onClick={() => run(async () => { await act(ctx.user, l, { type: 'ack', text: `${fmtWhen(l.appt.at)} 미팅 확인했습니다` }, { apptAck: true, ...(l.handoff?.createdAt ? { [`handoff.acks.${uid}`]: new Date().toISOString() } : {}) }); callAgent('notify', { kind: 'ack', leadId: l.id }) }, '예약을 확인했어요')}>
                 {fmtWhen(l.appt.at)} 미팅 확인했어요
               </button>
             )}
 
-            <ConsultCard c={l.consult} />
-            <BrainCard l={l} ctx={ctx} />
-            <SheetFields l={l} ctx={ctx} />
-            {(isOpen || l.stage === 'won') && <MeetingPrep l={l} logs={logs} ctx={ctx} canMake={can.sales || can.tm} />}
-
             <h3 className="d-sec">기록하기</h3>
             <div className="actions">
               {isOpen && <Act on={can.tm} who="발굴 TM" onClick={() => setSheet('call')} t="통화 기록" s="결과·다음 통화" />}
-              {isOpen && <Act on={can.tm || can.sales} who="발굴 TM·영업" onClick={() => setSheet('book')} t="미팅 예약" s="일시·영업 담당(2명까지) → 알림" />}
+              {isOpen && <Act on={can.tm || can.sales} who="발굴 TM·영업" onClick={() => setSheet('book')} t="미팅 예약" s="일시·영업 담당(2명까지) → 영업부 전달·알림·일정" />}
               {isOpen && <Act on={can.sales} who="영업" onClick={() => setSheet('meet')} t="미팅 결과" s={`${(l.meetings || 0) + 1}번째 미팅 · 다음 단계`} />}
               {['booked', 'met', 'nego', 'undecided', 'hold'].includes(l.stage) && <Act on={can.sales || can.lead} who="영업·팀장" onClick={() => setSheet('trial')} t="예비샵 지정" s="체험·위탁 시작 → 팀장 7일 체크" />}
               {l.stage === 'trial' && <Act on={can.lead} who="팀장" onClick={() => ctx.go('trial')} t="예비샵 체크" s="1~7일차 카카오·전화 → 파트너샵·미결" />}
@@ -133,6 +140,57 @@ export default function LeadDetail({ lead: l, ctx, onClose }) {
               <Act on={can.manager} who="샵관리" onClick={() => setSheet('manage')} t="관리 기록" s="방문·교육·다음 관리" />
             </div>
             {!can.any && <p className="muted small">이 고객은 보기만 할 수 있어요. 기록은 맡은 담당자가 남기고, 아래 '팀원에게 남길 말'로 의견을 전할 수 있어요.</p>}
+
+            <details className="fold">
+              <summary>고객 정보 · 담당 · 진행 상황 <small className="muted">{[l.person, l.category].filter(Boolean).join(' · ') || ''}</small></summary>
+              <h3 className="d-sec">고객 정보</h3>
+              <div className="info">
+                <div className="info-row"><span>원장·담당자</span><b>{l.person || '—'}</b></div>
+                <div className="info-row"><span>전화</span>
+                  {l.phone ? <span className="phone"><a href={telHref(l.phone)} className="call-btn"><Icon k="phone" size={18} /> {fmtPhone(l.phone)}</a>
+                    <button type="button" className="link small" onClick={() => navigator.clipboard?.writeText(l.phone).then(() => ctx.say('번호를 복사했어요'), () => {})}>복사</button></span> : <b>—</b>}
+                </div>
+                <div className="info-row"><span>지역·업종</span><b>{[l.region, l.category].filter(Boolean).join(' · ') || '—'}</b></div>
+              </div>
+              <h3 className="d-sec">담당</h3>
+              <div className="duties">
+                {DUTIES.map((d) => {
+                  const ids = d.k === 'salesId' ? salesOf(l) : [l[d.k]].filter(Boolean)
+                  const mine = ids.includes(uid)
+                  return (
+                    <div key={d.k} className={`${OWNER_OF_STAGE[l.stage] === d.k ? 'now' : ''} ${mine ? 'is-me' : ''}`}>
+                      <span>{d.n}{OWNER_OF_STAGE[l.stage] === d.k && <em>지금</em>}{mine && <em className="me-tag">나</em>}</span>
+                      <b>{ids.length ? ids.map((id) => ctx.nameOf(id)).join(' · ') : <span className="muted">미정</span>}</b>
+                    </div>
+                  )
+                })}
+              </div>
+              <h3 className="d-sec">진행 상황</h3>
+              <div className="status">
+                {isOpen ? (
+                  <div className={l.appt ? (l.apptAck ? '' : 'hot') : 'off'}>
+                    <span>미팅 예약</span><b>{l.appt?.at ? fmtWhen(l.appt.at) : '없음'}</b>
+                    {l.appt?.place && <small>{l.appt.place}</small>}
+                    {l.appt && <small>{l.apptAck ? '영업 확인 완료' : '영업 미확인'}</small>}
+                  </div>
+                ) : l.stage === 'won' ? (
+                  <div className="hot-green"><span>다음 재발주 예상</span><b>{l.partner?.nextReorder ? fmtWhen(l.partner.nextReorder) : '—'}</b><small>주기 {l.partner?.cycleDays || DEFAULT_REORDER_DAYS}일 · 주문 {l.orders || 0}회</small></div>
+                ) : null}
+                <div><span>미팅 횟수</span><b>{l.meetings || 0}회</b><small>통화 {l.calls || 0}회</small></div>
+                <div className={l.contract ? '' : 'off'}><span>계약</span><b>{l.contract ? CONTRACT[l.contract.status]?.n : '—'}</b>{l.contract?.amount ? <small>{won(l.contract.amount)}원</small> : null}</div>
+                {isOpen && <div className={l.nextCall ? '' : 'off'}><span>다음 통화</span><b>{l.nextCall ? fmtWhen(l.nextCall) : '—'}</b></div>}
+                <div className={l.nextManage ? '' : 'off'}><span>다음 관리</span><b>{l.nextManage ? fmtWhen(l.nextManage) : '—'}</b><small>관리 {l.manages || 0}회</small></div>
+              </div>
+            </details>
+
+            {l.consult?.at && <details className="fold"><summary>상담 요약 <small className="muted">{fmtAgo(l.consult.at)} · 가능성 {CHANCE_N[l.consult.chance] || '—'}</small></summary><ConsultCard c={l.consult} /></details>}
+            <details className="fold"><summary>🧠 AI 학습 프로필 <small className="muted">기록에서 배운 요약</small></summary><BrainCard l={l} ctx={ctx} /></details>
+            {showSheet && <details className="fold"><summary>📋 고객 시트 항목 <small className="muted">홈미팅 · 예비샵 · 파트너샵 관리 항목</small></summary><SheetFields l={l} ctx={ctx} /></details>}
+            {(isOpen || l.stage === 'won') && (
+              <details className="fold"><summary>다음 미팅 준비 <small className="muted">{l.appt?.at ? fmtWhen(l.appt.at) : '기록에서 정리'}</small></summary>
+                <MeetingPrep l={l} logs={logs} ctx={ctx} canMake={can.sales || can.tm} />
+              </details>
+            )}
           </div>
 
           <div className="d-side">
@@ -341,13 +399,13 @@ export function BookSheet({ l, ctx, onClose }) {
       if (!sales) return setErr('대면 미팅할 영업 담당을 골라 주세요.')
       if (sales2 && sales2 === sales) return setErr('영업 1과 영업 2를 다른 사람으로 골라 주세요.')
       const team = [sales, sales2].filter(Boolean)
-      const selfOnly = team.length === 1 && sales === ctx.user.id
       const names = team.filter((id) => id !== ctx.user.id).map((id) => ctx.nameOf(id)).join('·')
+      // 고객 카드든 업무일지든 같은 값 — 미팅 일정 + 영업부 전달 보드 + 일정 캘린더에 한 번에
+      const { patch, selfOnly } = bookingFields({ l, user: ctx.user, me: ctx.me, at, place, salesId: sales, salesId2: sales2 || null, text, date: todayStr() })
       save(async () => {
-        await act(ctx.user, l, { type: 'book', apptAt: at, place: place.trim(), salesId: sales, salesId2: sales2 || null, text: text.trim() },
-          { appt: { at, place: place.trim(), reminded: false }, apptAck: selfOnly, salesId: sales, salesId2: sales2 || null, nextCall: null, stage: ['new', 'called', 'met', 'hold'].includes(l.stage) ? 'booked' : l.stage, prep: null })
+        await act(ctx.user, l, { type: 'book', apptAt: at, place: place.trim(), salesId: sales, salesId2: sales2 || null, text: text.trim() }, patch)
         if (!selfOnly) callAgent('notify', { kind: 'booking', leadId: l.id })
-      }, selfOnly ? '미팅을 예약했어요' : `미팅을 예약했어요. ${names}님 브리핑에 들어가요`)
+      }, selfOnly ? '미팅을 예약했어요' : `미팅을 예약했어요. ${names}님에게 알림을 보내고 영업부 전달에 올렸어요`)
     }}>
       <label className="field"><span>미팅 일시</span><input type="datetime-local" className="inp" value={at} onChange={(e) => setAt(e.target.value)} /></label>
       <label className="field"><span>장소</span><input className="inp" value={place} maxLength={60} onChange={(e) => setPlace(e.target.value)} /></label>
@@ -356,7 +414,7 @@ export function BookSheet({ l, ctx, onClose }) {
         <label className="field"><span>함께 갈 영업 (영업 2, 선택)</span><PersonPick id="pickSales2" ctx={ctx} role="sales" value={sales2} onChange={setSales2} /></label>
       </div>
       <label className="field"><span>영업에게 전할 말</span><textarea className="inp memo" rows={7} value={text} maxLength={2500} onChange={(e) => setText(e.target.value)} placeholder="원장님 관심사, 통화에서 나온 이야기" /></label>
-      <p className="hint">저장하면 영업 담당(2명이면 두 사람 모두)의 앱 '오늘'과 다음 텔레그램 브리핑에 미팅 배정이 올라가요. 미팅 날 아침 브리핑에는 준비 메모가 함께 가요.</p>
+      <p className="hint">저장하면 고객 카드·일정 탭 캘린더·영업부 전달 보드에 한 번에 올라가고, 영업 담당(2명이면 두 사람 모두)의 앱 '오늘'과 텔레그램으로 바로 알림이 가요. 미팅 날 아침 브리핑에는 준비 메모가 함께 가요.</p>
       {err && <p className="err">{err}</p>}
     </Sheet>
   )

@@ -6,6 +6,8 @@ import { Empty, Group, Icon, StagePill } from '../ui.jsx'
 import TaskRow from '../TaskRow.jsx'
 import { EventSheet } from './Schedule.jsx'
 import { MeetingPrep } from './LeadDetail.jsx'
+import { LeadCard } from './Leads.jsx'
+import { customerHome } from '../org.js'
 
 /* 오늘 — 아침 브리핑 + 오늘 할 일 + 확인·승인할 것 + 팀 소식 */
 export default function Today({ ctx }) {
@@ -28,6 +30,9 @@ export default function Today({ ctx }) {
   const soonMeet = open.filter((l) => l.appt?.at && salesOf(l).includes(user.id) && daysBetween(today, l.appt.at) >= 0 && daysBetween(today, l.appt.at) <= 3)
     .sort((a, b) => a.appt.at.localeCompare(b.appt.at))
   const late = open.filter((l) => l.stage === 'booked' && l.appt?.at && l.appt.at.slice(0, 10) < today && (scope === 'all' || salesOf(l).includes(user.id)))
+  // 내 고객 — 내가 맡은(발굴 TM · 영업 · 팀장 · 샵관리) 고객, 최근에 움직인 순서. 대표는 전체
+  const myLeads = data.leads.filter((l) => l.stage !== 'lost' && (ctx.isAdmin || l.tmId === user.id || l.managerId === user.id || salesOf(l).includes(user.id)))
+    .sort((a, b) => (b.updatedAt || '').localeCompare(a.updatedAt || ''))
   const waitExp = ctx.isAdmin ? data.expenses.filter((e) => e.status === 'pending') : []
   const waitCt = ctx.isAdmin ? data.contents.filter((c) => c.status === 'review') : []
   const news = data.activity.filter((a) => a.by !== user.id && a.type !== 'check').slice(0, 6)
@@ -54,7 +59,7 @@ export default function Today({ ctx }) {
       {(waitExp.length > 0 || waitCt.length > 0) && (
         <Group title="승인할 것" tone="alert" count={waitExp.length + waitCt.length}>
           <div className="list">
-            {waitExp.length > 0 && <button type="button" className="news" onClick={() => ctx.go('expenses')}><span className="news-h"><b>비용 {waitExp.length}건</b> · {won(waitExp.reduce((n, e) => n + e.amount, 0))}원</span><span className="news-t">{ctx.settings.approvalLimit.toLocaleString('ko-KR')}원 이상은 대표 승인 후 지급돼요</span></button>}
+            {waitExp.length > 0 && <button type="button" className="news" onClick={() => ctx.go('finance')}><span className="news-h"><b>비용 {waitExp.length}건</b> · {won(waitExp.reduce((n, e) => n + e.amount, 0))}원</span><span className="news-t">{ctx.settings.approvalLimit.toLocaleString('ko-KR')}원 이상은 대표 승인 후 지급돼요</span></button>}
             {waitCt.length > 0 && <button type="button" className="news" onClick={() => ctx.go('marketing')}><span className="news-h"><b>마케팅 글 {waitCt.length}건</b> · {CONTENT_STATUS.review}</span><span className="news-t">{waitCt.map((c) => c.title).join(', ')}</span></button>}
           </div>
         </Group>
@@ -94,6 +99,13 @@ export default function Today({ ctx }) {
           <div className="list">{soonMeet.map((l) => <MeetingPrep key={l.id} l={l} ctx={ctx} compact />)}</div>
         </Group>
       )}
+
+      <Group title={ctx.isAdmin ? `고객 ${myLeads.length}곳` : `내 고객 ${myLeads.length}곳`} note="최근에 움직인 순서예요. 눌러서 카드를 열어요." action={<button type="button" className="btn-ghost sm" onClick={() => ctx.go(customerHome(me.role))}>고객 전체 보기</button>}>
+        {myLeads.length
+          ? <div className="list">{myLeads.slice(0, 6).map((l) => <LeadCard key={l.id} l={l} ctx={ctx} />)}</div>
+          : <Empty>아직 맡은 고객이 없어요. 고객 탭에서 등록하거나 발굴 명단을 올려 보세요.</Empty>}
+        {myLeads.length > 6 && <button type="button" className="link small" onClick={() => ctx.go(customerHome(me.role))}>{myLeads.length - 6}곳 더 보기 →</button>}
+      </Group>
 
       {weekRest.length > 0 && (
         <Group title="이번 주 남은 일" count={weekRest.filter((t) => !t.done).length}>

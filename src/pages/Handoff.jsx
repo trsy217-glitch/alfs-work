@@ -19,7 +19,7 @@ export default function HandoffBoard({ ctx, compact }) {
   }
   return (
     <section className="card ov-card ho">
-      <h2 className="ov-h">📨 영업부 전달 <small className="muted">업무일지에서 잡은 미팅 · 영업부가 확인하면 체크</small></h2>
+      <h2 className="ov-h">📨 영업부 전달 <small className="muted">고객 카드·업무일지에서 잡은 미팅 · 영업부가 확인하면 체크</small></h2>
       {shown.length ? (
         <ul className="ho-list">
           {shown.map((h) => (
@@ -41,7 +41,7 @@ export default function HandoffBoard({ ctx, compact }) {
             </li>
           ))}
         </ul>
-      ) : <p className="muted small">아직 전달된 미팅이 없어요. 업무일지 ① 고객에서 '📅 미팅 잡기'를 하면 여기에 올라와요.</p>}
+      ) : <p className="muted small">아직 전달된 미팅이 없어요. 고객 카드의 '미팅 예약'이나 업무일지 ① 고객의 '📅 미팅 잡기'로 미팅을 잡으면 여기에 올라와요.</p>}
     </section>
   )
 }
