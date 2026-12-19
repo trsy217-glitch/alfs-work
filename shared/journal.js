@@ -77,7 +77,7 @@ export function journalLeadWarnings(items = [], leads = []) {
     if (!t) continue
     const l = leads.find((x) => x.id === it.leadId)
     if (/\n/.test(t)) { out.push(`여러 줄이 ① 고객 한 칸에 들어 있어요: 「${t.split('\n')[0].trim().slice(0, 20)}…」 — 한 줄에 고객 하나씩, 신규 샵 메모는 ② 주요업무로 나눠 적어 주세요.`); continue }
-    if (l && t !== l.name && t.includes(l.name) && t.length > l.name.length + 1) { out.push(`고른 고객 '${l.name}'와 다른 매장명이 섮여 있어요: 「${t.slice(0, 30)}」 — 다른 매장이면 '+ 새 고객 바로 등록'으로 새 고객 카드를 만들거나 ② 주요업무에 적어 주세요.`); continue }
+    if (l && t !== l.name && t.includes(l.name) && t.length > l.name.length + 1) { out.push(`고른 고객 '${l.name}'와 다른 매장명이 섞여 있어요: 「${t.slice(0, 30)}」 — 다른 매장이면 '+ 새 고객 바로 등록'으로 새 고객 카드를 만들거나 ② 주요업무에 적어 주세요.`); continue }
     if (looksLikeShopName(t)) out.push(`「${t.slice(0, 30)}」은(는) 통화 메모보다 매장 이름 같아요. 새 고객이면 '+ 새 고객 바로 등록', 아직 안 만들 단순 TM 콜은 ② 주요업무에 적어 주세요.`)
   }
   return out
