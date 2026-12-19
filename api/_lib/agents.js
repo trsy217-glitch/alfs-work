@@ -5,6 +5,7 @@ import { send, esc, appUrl, brief } from './tg.js'
 import { EXP_CATS, EXP_CAT, CHANNEL, CATEGORIES, OPEN_STAGES, stageLabel, salesOf } from '../../shared/constants.js'
 import { AD_GUIDE, checkAd } from '../../shared/adRules.js'
 import { kst, fmtWhen, won, addDays, dayLabel } from '../../shared/time.js'
+import { SALES_ROLES } from '../../shared/handoff.js'
 
 const WD = ['일', '월', '화', '수', '목', '금', '토']
 const nowLine = () => { const n = kst(); return `오늘은 ${n.date} (${WD[n.dow]}요일), 지금 한국 시간 ${n.time}` }
@@ -132,8 +133,11 @@ export async function applyProposal(p, member) {
   let assigned = null
   if (p.appt && p.event !== 'meeting') {
     const salesId = lead.salesId || (member.role === 'sales' ? member.id : null)
+    // 고객 카드·업무일지에서 잡을 때와 같은 모양 — 미팅 일정 + 영업부 전달 보드(handoff)까지 한 번에
+    const now = iso()
+    const handoff = { at: p.appt.at, by: member.id, byName: member.name || '', text: String(p.summary || '').slice(0, 300), date: kst().date, createdAt: now, acks: SALES_ROLES.includes(member.role) ? { [member.id]: now } : {} }
     await serverAct(lead, { by: member.id, via: 'telegram', type: 'book', apptAt: p.appt.at, place: p.appt.place, salesId, text: '' },
-      { appt: { ...p.appt, reminded: false }, apptAck: salesId === member.id, salesId, nextCall: null, stage: ['new', 'called', 'met', 'hold'].includes(lead.stage) ? 'booked' : lead.stage, prep: null })
+      { appt: { ...p.appt, reminded: false }, apptAck: salesId === member.id, salesId, nextCall: null, stage: ['new', 'called', 'met', 'hold', 'undecided'].includes(lead.stage) ? 'booked' : lead.stage, prep: null, handoff })
     assigned = salesId
     if (salesId && salesId !== member.id) await notifyBooking(lead.id)
   }
@@ -181,11 +185,14 @@ export async function notifyBooking(leadId) {
   const l = { id: s.id, ...s.data() }
   if (!l.appt) return false
   const by = await member(l.lastBy)
-  const team = (await Promise.all(salesOf(l).map(member))).filter(Boolean)
+  let team = (await Promise.all(salesOf(l).map(member))).filter(Boolean)
+  // 영업 담당이 아직 안 정해진 고객이면 영업부(영업·영업팀장) 모두에게
+  if (!team.length) team = (await membersAll()).filter((m) => SALES_ROLES.includes(m.role) && m.active !== false)
   const names = team.map((m) => m.name).join('·')
   let sent = 0
   for (const to of team) {
     if (!to.tgChatId || to.id === l.lastBy) continue
+    if (l.handoff?.acks?.[to.id]) continue   // 이미 확인한 사람은 건너뜀
     await send(to.tgChatId, `<b>미팅 배정 · ${esc(l.name)}</b>\n${esc(fmtWhen(l.appt.at))}${l.appt.place ? ` · ${esc(l.appt.place)}` : ''}\n${esc([l.person, l.region, l.category].filter(Boolean).join(' · '))}\n영업 ${esc(names)} · 잡은 사람 ${esc(by?.name || '팀원')}${l.lastText ? `\n\n${esc(l.lastText)}` : ''}`,
       [[{ text: '확인했어요', data: `a:ack:${l.id}` }], [{ text: '고객 카드 열기', url: appUrl('leads') }]])
     sent++

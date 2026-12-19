@@ -51,9 +51,14 @@ async function syncLead(lead, names) {
   const logs = list(await d.collection('leads').doc(lead.id).collection('logs').orderBy('at', 'asc').limit(300).get())
   const want = [{ id: `lead_${lead.id}`, kind: 'lead', text: leadChunkText(lead), at: lead.updatedAt || iso(), by: '' }]
   for (const g of logs) { const t = logChunkText(lead, g, nameOf); if (t) want.push({ id: `log_${lead.id}_${g.id}`, kind: 'log', text: t, at: g.at, by: g.by || '' }) }
-  const have = Object.fromEntries(list(await d.collection('brain').where('leadId', '==', lead.id).get()).map((c) => [c.id, c]))
+  const haveList = list(await d.collection('brain').where('leadId', '==', lead.id).get())
+  const have = Object.fromEntries(haveList.map((c) => [c.id, c]))
+  // 고객 카드에서 지워진 기록의 지식 조각은 정리 — 지운 기록을 Brain 이 계속 기억(학습)하지 않게
+  const wantIds = new Set(want.map((w) => w.id))
+  const stale = haveList.filter((c) => c.kind === 'log' && !wantIds.has(c.id))
+  for (const c of stale) await d.collection('brain').doc(c.id).delete()
   const todo = want.filter((w) => have[w.id]?.h !== textHash(w.text))
-  if (!todo.length) return { added: 0, changed: 0, total: want.length }
+  if (!todo.length && !stale.length) return { added: 0, changed: 0, pruned: 0, total: want.length }
   const vecs = await embed(todo.map((w) => w.text))
   let added = 0
   for (let i = 0; i < todo.length; i++) {
@@ -61,7 +66,7 @@ async function syncLead(lead, names) {
     if (!have[w.id]) added++
     await d.collection('brain').doc(w.id).set({ leadId: lead.id, leadName: lead.name || '', kind: w.kind, text: w.text, at: w.at, by: w.by, h: textHash(w.text), terms: terms(w.text).slice(0, 400), emb: vecs[i] ? toB64(vecs[i]) : null, syncedAt: iso() })
   }
-  return { added, changed: todo.length, total: want.length }
+  return { added, changed: todo.length + stale.length, pruned: stale.length, total: want.length }
 }
 
 /** 고객별 학습 — 쌓인 조각을 읽고 '이 고객은 어떤 사람인가'를 다시 정리 */
@@ -102,10 +107,10 @@ export async function syncBrain({ leadIds = null, max = 15, minutes = true } = {
   let leads
   if (leadIds?.length) leads = (await Promise.all(leadIds.slice(0, 20).map((id) => d.collection('leads').doc(String(id)).get()))).filter((s) => s.exists).map((s) => ({ id: s.id, ...s.data() }))
   else leads = list(await d.collection('leads').where('updatedAt', '>', since).orderBy('updatedAt', 'asc').limit(max).get())
-  let added = 0, learned = 0, last = since
+  let added = 0, learned = 0, pruned = 0, last = since
   for (const l of leads) {
     const r = await syncLead(l, names)
-    added += r.added
+    added += r.added; pruned += r.pruned || 0
     if (r.changed) { await learnCustomer(l); learned++ }
     if (!leadIds && l.updatedAt > last) last = l.updatedAt
   }
@@ -121,9 +126,9 @@ export async function syncBrain({ leadIds = null, max = 15, minutes = true } = {
     if (ms.length) await stRef.set({ minutesSync: ms[ms.length - 1].updatedAt }, { merge: true })
   }
   const customers = leadIds ? null : (await d.collection('customerBrain').get()).size
-  await stRef.set({ ...(leadIds ? {} : { lastSync: last }), chunks: inc(added), ...(customers != null ? { customers } : {}), embed: hasGemini() ? EMBED_MODEL() : '낱말 검색', at: iso() }, { merge: true })
+  await stRef.set({ ...(leadIds ? {} : { lastSync: last }), chunks: inc(added - pruned), ...(customers != null ? { customers } : {}), embed: hasGemini() ? EMBED_MODEL() : '낱말 검색', at: iso() }, { merge: true })
   if (learned && leadIds) await stRef.set({ customers: (await d.collection('customerBrain').get()).size }, { merge: true })
-  return { leads: leads.length, added, learned }
+  return { leads: leads.length, added, learned, pruned }
 }
 
 /* ── 찾기 ── */
