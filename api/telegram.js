@@ -146,8 +146,9 @@ async function onButton(q) {
     const s = await ref.get()
     if (!s.exists) return answer(q.id, '고객을 찾지 못했어요')
     const l = { id: s.id, ...s.data() }
-    if (l.apptAck) return answer(q.id, '이미 확인했어요')
-    await serverAct(l, { type: 'ack', by: me.id, via: 'telegram', text: '미팅 확인했습니다' }, { apptAck: true })
+    if (l.apptAck && (!l.handoff?.createdAt || l.handoff.acks?.[me.id])) return answer(q.id, '이미 확인했어요')
+    const patch = { apptAck: true, ...(l.handoff?.createdAt && !l.handoff.acks?.[me.id] ? { [`handoff.acks.${me.id}`]: iso() } : {}) }
+    await serverAct(l, { type: 'ack', by: me.id, via: 'telegram', text: '미팅 확인했습니다' }, patch)
     await notifyAck(l.id, me.id)
     await answer(q.id, '확인했어요')
     return edit(chat, mid, `${esc(q.message.text || '')}\n\n✓ <b>확인했어요</b>`)

@@ -18,6 +18,7 @@ import { AD_GUIDE } from '../shared/adRules.js'
 import { pushOn } from './_lib/admin.js'
 import { esc, appUrl } from './_lib/tg.js'
 import { readReceipt, prepFor, draftContent, notifyBooking, notifyAck, notifyContent, askApproval } from './_lib/agents.js'
+import { journalItems, journalRow } from '../shared/journal.js'
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') { res.setHeader('Allow', 'POST'); return res.status(405).json({ error: 'POST만 받습니다.' }) }
@@ -164,6 +165,30 @@ ${AD_GUIDE}`
       case 'brainLearn': {
         const r = await syncBrain({ leadIds: [String(body.leadId || '')] })
         return res.json({ ok: true, ...r })
+      }
+      case 'journalSave': {
+        // 대표가 팀원 업무일지를 고침 (본인 일지는 앱이 Firestore 에 직접 씀)
+        // ① 고객에서 빠진(②로 옮김·삭제) 항목이 남긴 '업무일지 · …' 기록 사본(activity)도 함께 정리
+        if (who.member.role !== 'admin') return res.status(403).json({ error: '대표만 할 수 있어요.' })
+        const d = db()
+        const uid = String(body.uid || ''), date = String(body.date || '')
+        if (!uid || !/^\d{4}-\d{2}-\d{2}$/.test(date) || !Array.isArray(body.items)) return res.status(400).json({ error: 'uid · date · items 가 필요해요.' })
+        const ref = d.collection('journals').doc(`${uid}_${date}`)
+        const s = await ref.get()
+        if (!s.exists) return res.status(404).json({ error: '업무일지를 찾지 못했어요.' })
+        const old = { id: s.id, ...s.data() }
+        const m = await d.collection('members').doc(uid).get()
+        const name = old.name || (m.exists ? m.data().name : '') || ''
+        const next = journalRow({ uid, name, date, items: body.items })
+        await ref.set({ ...next, at: old.at || iso(), updatedAt: iso(), editedBy: who.uid }, { merge: true })
+        const remain = new Set(next.items.filter((i) => i.sec === 'lead' && i.leadId).map((i) => `${i.leadId}|${i.text}`))
+        let removedActivity = 0
+        for (const it of journalItems(old).filter((i) => i.sec === 'lead' && i.leadId && !remain.has(`${i.leadId}|${i.text}`))) {
+          const want = `업무일지 · ${String(it.text || '').trim()}`.slice(0, 140)
+          const acts = list(await d.collection('activity').where('leadId', '==', it.leadId).get()).filter((a) => a.by === uid && a.type === 'note' && a.text === want)
+          for (const a of acts) { await d.collection('activity').doc(a.id).delete(); removedActivity++ }
+        }
+        return res.json({ ok: true, items: next.items.length, removedActivity })
       }
       case 'brainSync': {
         if (who.member.role !== 'admin') return res.status(403).json({ error: '대표만 전체 학습을 돌릴 수 있어요.' })
